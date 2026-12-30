@@ -1,0 +1,2122 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Catan: Digital Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Cinzel', 'Georgia', 'serif']
+          },
+          colors: {
+            brass: { 300: '#f0d590', 400: '#d4a853', 500: '#b88936', 600: '#8f6520' },
+            mahogany: { 800: '#2b1e19', 900: '#1c1411', 950: '#120c0a' },
+            ocean: { 700: '#0d5a73', 800: '#093c52', 900: '#052536', 950: '#031521' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* =========================================================================
+       MARITIME TABLETOP ATMOSPHERE & ANIMATIONS
+    ========================================================================= */
+    body {
+      background: radial-gradient(circle at 30% 20%, #0e6b87 0%, #073850 42%, #031521 100%);
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+
+    /* Animated ocean caustic shimmer */
+    .ocean-backdrop {
+      background:
+        radial-gradient(ellipse at 20% 25%, rgba(56, 189, 248, 0.22) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 75%, rgba(20, 184, 166, 0.16) 0%, transparent 52%),
+        radial-gradient(circle at 50% 50%, #0c5873 0%, #063147 55%, #02131e 100%);
+    }
+
+    .ocean-caustics {
+      background-image:
+        repeating-radial-gradient(circle at 50% 50%, rgba(125, 211, 252, 0.045) 0px, rgba(125, 211, 252, 0.045) 2px, transparent 3px, transparent 48px);
+      background-size: 260px 260px;
+      animation: causticsDrift 24s linear infinite;
+    }
+    @keyframes causticsDrift {
+      0% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(28px, 18px) scale(1.04); }
+      100% { transform: translate(0, 0) scale(1); }
+    }
+
+    .cloud-shadow {
+      background: radial-gradient(ellipse at center, rgba(2, 19, 30, 0.34) 0%, transparent 70%);
+      animation: cloudDrift 38s ease-in-out infinite alternate;
+    }
+    @keyframes cloudDrift {
+      0% { transform: translate(-12%, -6%) rotate(-6deg); }
+      100% { transform: translate(16%, 10%) rotate(4deg); }
+    }
+
+    /* Warm frosted nautical/mahogany panels */
+    .nautical-panel {
+      background: linear-gradient(160deg, rgba(22, 17, 15, 0.90) 0%, rgba(10, 27, 38, 0.92) 100%);
+      border: 1px solid rgba(212, 168, 83, 0.32);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(240, 213, 144, 0.14);
+      backdrop-filter: blur(12px);
+    }
+
+    .nautical-card {
+      background: linear-gradient(145deg, rgba(15, 26, 36, 0.85), rgba(20, 14, 12, 0.85));
+      border: 1px solid rgba(212, 168, 83, 0.22);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .brass-btn {
+      background: linear-gradient(180deg, #f0d590 0%, #d4a853 48%, #a67828 100%);
+      color: #1a1107;
+      box-shadow: 0 6px 18px rgba(184, 137, 54, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .brass-btn:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+    .brass-btn:active:not(:disabled) { transform: translateY(1px) scale(0.98); }
+
+    /* SVG Animations */
+    .wave-line {
+      animation: waveShimmer 7s ease-in-out infinite;
+    }
+    @keyframes waveShimmer {
+      0%, 100% { transform: translateX(0px); opacity: 0.22; }
+      50% { transform: translateX(18px); opacity: 0.45; }
+    }
+
+    .port-bob {
+      animation: portBob 4.5s ease-in-out infinite;
+      transform-origin: center;
+    }
+    @keyframes portBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+
+    .tree-sway {
+      animation: treeSway 5s ease-in-out infinite;
+      transform-origin: bottom center;
+    }
+    @keyframes treeSway {
+      0%, 100% { transform: skewX(0deg); }
+      50% { transform: skewX(3deg); }
+    }
+
+    .wheat-sway {
+      animation: wheatSway 4s ease-in-out infinite;
+      transform-origin: bottom center;
+    }
+    @keyframes wheatSway {
+      0%, 100% { transform: translateX(0px); }
+      50% { transform: translateX(2px); }
+    }
+
+    /* Interactive build spots */
+    .valid-spot {
+      cursor: pointer;
+      animation: targetPulse 1.3s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    @keyframes targetPulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px rgba(250, 204, 21, 0.7)); }
+      50% { transform: scale(1.22); filter: drop-shadow(0 0 11px rgba(250, 204, 21, 1)); }
+    }
+    .valid-edge {
+      cursor: pointer;
+      animation: edgePulse 1.2s ease-in-out infinite;
+    }
+    @keyframes edgePulse {
+      0%, 100% { opacity: 0.65; }
+      50% { opacity: 1; filter: drop-shadow(0 0 6px #facc15); }
+    }
+    .valid-hex {
+      cursor: pointer;
+      transition: filter 0.15s ease;
+    }
+    .valid-hex:hover { filter: brightness(1.18) drop-shadow(0 0 10px rgba(248, 113, 113, 0.8)); }
+
+    /* Dice tumble animation */
+    .dice-tumble {
+      animation: diceTumble 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes diceTumble {
+      0% { transform: rotate(0deg) scale(0.7); }
+      35% { transform: rotate(190deg) scale(1.18); }
+      70% { transform: rotate(340deg) scale(0.95); }
+      100% { transform: rotate(360deg) scale(1); }
+    }
+
+    /* Producing hex ring pulse */
+    .hex-produce-pulse {
+      animation: hexProduce 1.3s ease-out 2;
+      pointer-events: none;
+    }
+    @keyframes hexProduce {
+      0% { opacity: 0.95; stroke-width: 6; }
+      100% { opacity: 0; stroke-width: 18; }
+    }
+
+    /* Robber hover bob */
+    .robber-bob {
+      animation: robberBob 2.6s ease-in-out infinite;
+    }
+    @keyframes robberBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    /* Build pop-in bounce */
+    .build-pop {
+      animation: buildPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    @keyframes buildPop {
+      0% { transform: scale(0.2); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Floating resource popup */
+    .res-popup {
+      animation: floatUpFade 1.5s ease-out forwards;
+      pointer-events: none;
+    }
+    @keyframes floatUpFade {
+      0% { transform: translateY(0px) scale(0.8); opacity: 0; }
+      18% { transform: translateY(-10px) scale(1.1); opacity: 1; }
+      100% { transform: translateY(-48px) scale(0.95); opacity: 0; }
+    }
+
+    /* Confetti canvas */
+    #confetti-canvas {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body class="font-sans min-h-screen ocean-backdrop">
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- SETUP / ONLINE LOBBY SCREEN (FLOATS OVER LIVE ANIMATED OCEAN) -->
+  <div id="setup-screen" class="relative min-h-screen flex items-center justify-center p-4 overflow-hidden">
+    <!-- Ambient Ocean Layers -->
+    <div class="ocean-caustics absolute inset-0 pointer-events-none"></div>
+    <div class="cloud-shadow absolute w-[900px] h-[500px] -top-20 -left-40 pointer-events-none"></div>
+    <div class="cloud-shadow absolute w-[800px] h-[420px] bottom-0 -right-32 pointer-events-none" style="animation-delay:-12s"></div>
+
+    <!-- Decorative Blurred Compass Rose in Lobby Background -->
+    <svg class="absolute -bottom-24 -right-24 w-96 h-96 text-brass-400/10 pointer-events-none select-none" viewBox="0 0 200 200" fill="none">
+      <circle cx="100" cy="100" r="88" stroke="currentColor" stroke-width="2" stroke-dasharray="6 4"/>
+      <circle cx="100" cy="100" r="64" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M100 10 L114 86 L190 100 L114 114 L100 190 L86 114 L10 100 L86 86 Z" fill="currentColor" opacity="0.5"/>
+    </svg>
+
+    <div class="relative z-10 w-full max-w-2xl nautical-panel rounded-3xl p-6 sm:p-8">
+      <div class="flex items-center justify-between gap-4 mb-6">
+        <div>
+          <div id="lobby-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brass-500/15 border border-brass-400/40 text-brass-300 text-[11px] font-semibold tracking-widest uppercase mb-2">
+            ⚓ Online Multiplayer · Live Sync
+          </div>
+          <h1 class="font-display text-3xl sm:text-4xl font-extrabold tracking-wide text-amber-50 drop-shadow">
+            Catan <span class="text-brass-400">Archipelago</span>
+          </h1>
+          <p class="text-slate-300/80 text-sm mt-1">Create a harbor room and share the code so 2–4 friends can sail in from any device.</p>
+        </div>
+        <div class="hidden sm:flex w-16 h-16 rounded-2xl brass-btn items-center justify-center shrink-0">
+          <svg class="w-9 h-9 text-mahogany-950" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.3l6.8 3.8v7.8L12 19.7l-6.8-3.8V8.1L12 4.3z"/>
+            <path d="M12 7l-4 2.2v4.6L12 16l4-2.2V9.2L12 7z"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Auth / Connection status -->
+      <div id="auth-status" class="mb-4 px-3.5 py-2.5 rounded-xl bg-ocean-950/75 border border-brass-400/20 text-xs text-slate-300 flex items-center justify-between">
+        <span id="auth-status-text">Connecting to multiplayer servers...</span>
+        <span id="auth-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+      </div>
+
+      <!-- ENTRY VIEW (Create / Join) -->
+      <div id="lobby-entry">
+        <div class="mb-5">
+          <label class="block text-[11px] font-semibold uppercase tracking-widest text-brass-300/80 mb-2">Your Captain Name</label>
+          <input id="display-name-input" type="text" maxlength="16" placeholder="e.g., Alex"
+            class="w-full bg-ocean-950/80 border border-brass-400/30 rounded-xl px-4 py-2.5 text-sm text-amber-50 placeholder:text-slate-500 focus:outline-none focus:border-brass-400 transition" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="p-4 rounded-2xl nautical-card flex flex-col justify-between gap-3">
+            <div>
+              <h2 class="font-display font-bold text-amber-100 text-sm tracking-wide">Create a New Room</h2>
+              <p class="text-xs text-slate-400 mt-1">Host a fresh 2–4 player game and share the invite link.</p>
+            </div>
+            <button id="create-room-btn" type="button" disabled
+              class="w-full py-2.5 rounded-xl brass-btn disabled:opacity-40 font-bold text-sm tracking-wide">
+              + Create Room
+            </button>
+          </div>
+
+          <div class="p-4 rounded-2xl nautical-card flex flex-col justify-between gap-3">
+            <div>
+              <h2 class="font-display font-bold text-amber-100 text-sm tracking-wide">Join with Room Code</h2>
+              <input id="join-code-input" type="text" maxlength="12" placeholder="CATAN-XXXX"
+                class="mt-2 w-full bg-ocean-950/90 border border-brass-400/25 rounded-lg px-3 py-2 text-sm text-amber-50 uppercase tracking-widest focus:outline-none focus:border-sky-400" />
+            </div>
+            <button id="join-room-btn" type="button" disabled
+              class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-sm transition shadow-lg">
+              Join Room →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WAITING ROOM VIEW -->
+      <div id="lobby-waiting" class="hidden">
+        <div class="p-4 rounded-2xl bg-ocean-950/80 border border-brass-400/45 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] uppercase tracking-widest text-brass-300/70 font-semibold">Room Code</div>
+            <div id="waiting-room-code" class="font-display text-2xl font-extrabold tracking-widest text-brass-300">CATAN-XXXX</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="copy-code-btn" type="button" class="px-3 py-2 rounded-lg bg-ocean-800 hover:bg-ocean-700 border border-brass-400/30 text-xs font-semibold text-amber-100 transition">Copy Code</button>
+            <button id="copy-link-btn" type="button" class="px-3 py-2 rounded-lg brass-btn text-xs font-bold">Copy Link</button>
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-semibold uppercase tracking-wider text-brass-300/80">Connected Players (<span id="waiting-player-count">0</span>/4)</label>
+            <span class="text-[11px] text-slate-400">Pick your banner color</span>
+          </div>
+          <div id="waiting-players-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+
+        <div class="mb-5">
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-brass-300/80 mb-1.5">Your Color</label>
+          <div id="waiting-color-picker" class="flex items-center gap-2 flex-wrap"></div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-brass-400/20">
+          <div class="flex items-center gap-4">
+            <label id="host-randomize-wrap" class="flex items-center gap-2 text-sm text-amber-100/90 cursor-pointer select-none">
+              <input type="checkbox" id="randomize-board-chk" checked class="w-4 h-4 rounded accent-amber-500">
+              Randomize island
+            </label>
+            <button id="leave-room-btn" type="button" class="text-xs font-semibold text-red-400 hover:text-red-300 transition">Leave Room</button>
+          </div>
+          <button id="start-game-btn" type="button"
+            class="px-6 py-3 rounded-xl brass-btn disabled:opacity-40 font-bold text-sm tracking-wide">
+            Set Sail (Start)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN GAME SCREEN -->
+  <div id="game-screen" class="hidden min-h-screen flex flex-col lg:h-screen lg:overflow-hidden">
+    <!-- Top Bar -->
+    <header class="h-14 shrink-0 nautical-panel border-x-0 border-t-0 px-3 sm:px-5 flex items-center justify-between gap-3 z-20">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="font-display font-bold text-base sm:text-lg tracking-wide text-amber-50 truncate">Catan <span class="text-brass-400">Online</span></span>
+        <span id="hud-room-badge" class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded bg-ocean-950 border border-brass-400/30 text-[11px] font-mono text-brass-300"></span>
+        <div id="phase-banner" class="px-3 py-1 rounded-full bg-ocean-950/90 border border-brass-400/30 text-xs sm:text-sm font-medium text-amber-100 truncate">
+          Setup Round 1
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Dice Display -->
+        <div id="dice-display" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-ocean-950/90 border border-brass-400/30">
+          <span id="die-1" class="w-6 h-6 rounded-md bg-amber-50 text-mahogany-950 font-extrabold text-xs flex items-center justify-center shadow border border-amber-200">-</span>
+          <span id="die-2" class="w-6 h-6 rounded-md bg-amber-50 text-mahogany-950 font-extrabold text-xs flex items-center justify-center shadow border border-amber-200">-</span>
+          <span id="dice-sum" class="text-xs font-bold text-brass-300 ml-1 w-6 text-center"></span>
+        </div>
+        <button id="sound-toggle-btn" title="Toggle Sound" class="p-2 rounded-lg bg-ocean-900 hover:bg-ocean-800 border border-brass-400/20 text-amber-100 text-xs font-bold transition">🔊</button>
+        <button id="zoom-out-btn" title="Zoom Out" class="p-2 rounded-lg bg-ocean-900 hover:bg-ocean-800 border border-brass-400/20 text-amber-100 text-xs font-bold transition">−</button>
+        <button id="zoom-reset-btn" title="Reset Zoom" class="px-2 py-2 rounded-lg bg-ocean-900 hover:bg-ocean-800 border border-brass-400/20 text-amber-100 text-xs font-semibold transition">100%</button>
+        <button id="zoom-in-btn" title="Zoom In" class="p-2 rounded-lg bg-ocean-900 hover:bg-ocean-800 border border-brass-400/20 text-amber-100 text-xs font-bold transition">+</button>
+        <button id="new-game-btn" class="px-3 py-1.5 rounded-lg bg-ocean-900 hover:bg-red-900/60 border border-brass-400/20 hover:border-red-500/60 text-xs font-semibold text-amber-100 hover:text-red-200 transition">Leave</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+      <!-- Left/Center: Sunlit Archipelago Board Viewport -->
+      <main class="relative flex-1 ocean-backdrop flex items-center justify-center overflow-auto min-h-[390px] sm:min-h-[500px] lg:min-h-0" id="board-viewport">
+        <div class="ocean-caustics absolute inset-0 pointer-events-none"></div>
+        <div class="cloud-shadow absolute w-[760px] h-[380px] -top-16 -left-24 pointer-events-none"></div>
+
+        <!-- Inline SVG Board -->
+        <div id="svg-wrapper" class="relative z-10 transition-transform duration-150 ease-out origin-center p-2">
+          <svg id="catan-svg" viewBox="-410 -380 820 760" class="w-[min(96vw,800px)] lg:w-[min(65vw,780px)] h-auto select-none drop-shadow-[0_24px_45px_rgba(0,0,0,0.65)]"></svg>
+        </div>
+
+        <!-- Floating Action Prompt -->
+        <div id="action-hint" class="hidden absolute bottom-3 left-3 right-3 sm:right-auto max-w-md px-4 py-2.5 rounded-xl nautical-panel border-brass-400/50 text-amber-100 text-xs sm:text-sm font-medium flex items-center justify-between gap-3 z-20">
+          <span id="action-hint-text"></span>
+          <button id="cancel-action-btn" class="hidden px-2.5 py-1 rounded-lg bg-ocean-800 hover:bg-ocean-700 text-amber-100 text-xs font-semibold border border-brass-400/30">Cancel</button>
+        </div>
+      </main>
+
+      <!-- Right Sidebar HUD -->
+      <aside class="w-full lg:w-[375px] xl:w-[400px] shrink-0 nautical-panel border-y-0 border-r-0 flex flex-col lg:h-full overflow-y-auto z-10">
+        <!-- Your Hand / Turn Panel -->
+        <div class="p-4 border-b border-brass-400/20">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span id="active-player-dot" class="w-4 h-4 rounded-full ring-2 ring-brass-300/60 shrink-0 shadow"></span>
+              <div class="min-w-0">
+                <h2 id="active-player-name" class="font-display font-bold text-base text-amber-50 truncate">Your Hand</h2>
+                <div id="turn-indicator" class="text-[11px] font-semibold text-brass-300"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs font-semibold shrink-0">
+              <span class="px-2.5 py-0.5 rounded-lg bg-ocean-950 text-brass-300 border border-brass-400/35"><span id="active-player-vp">0</span> VP</span>
+              <span id="active-player-dev-count" class="px-2 py-0.5 rounded-lg bg-indigo-950/80 text-indigo-300 border border-indigo-700/60">0 Dev</span>
+            </div>
+          </div>
+
+          <!-- Your Private Resources Grid -->
+          <div class="grid grid-cols-5 gap-1.5 mb-3" id="active-resources"></div>
+
+          <!-- Primary Action Buttons -->
+          <div class="grid grid-cols-2 gap-2" id="action-buttons">
+            <button id="btn-roll" class="col-span-2 py-2.5 px-3 rounded-xl brass-btn disabled:opacity-35 disabled:grayscale font-bold text-sm tracking-wide flex items-center justify-center gap-2">
+              🎲 Roll Dice
+            </button>
+            <button id="btn-build-road" class="py-2 px-2.5 rounded-xl nautical-card hover:border-brass-400/60 disabled:opacity-35 text-xs font-semibold text-left transition flex flex-col">
+              <span class="text-amber-50">🛣️ Road</span>
+              <span class="text-[10px] text-slate-400">1 Wood, 1 Brick</span>
+            </button>
+            <button id="btn-build-settlement" class="py-2 px-2.5 rounded-xl nautical-card hover:border-brass-400/60 disabled:opacity-35 text-xs font-semibold text-left transition flex flex-col">
+              <span class="text-amber-50">🏠 Settlement</span>
+              <span class="text-[10px] text-slate-400">1W 1B 1Wh 1S</span>
+            </button>
+            <button id="btn-build-city" class="py-2 px-2.5 rounded-xl nautical-card hover:border-brass-400/60 disabled:opacity-35 text-xs font-semibold text-left transition flex flex-col">
+              <span class="text-amber-50">🏰 City</span>
+              <span class="text-[10px] text-slate-400">2 Wheat, 3 Ore</span>
+            </button>
+            <button id="btn-buy-dev" class="py-2 px-2.5 rounded-xl nautical-card hover:border-brass-400/60 disabled:opacity-35 text-xs font-semibold text-left transition flex flex-col">
+              <span class="text-amber-50">🃏 Dev Card (<span id="deck-left">25</span>)</span>
+              <span class="text-[10px] text-slate-400">1Wh 1S 1Ore</span>
+            </button>
+            <button id="btn-trade" class="py-2 px-2.5 rounded-xl bg-sky-950/80 hover:bg-sky-900/80 disabled:opacity-35 border border-sky-500/40 text-sky-200 text-xs font-semibold transition">
+              ⇄ Trade
+            </button>
+            <button id="btn-dev-hand" class="py-2 px-2.5 rounded-xl bg-indigo-950/80 hover:bg-indigo-900/80 disabled:opacity-35 border border-indigo-500/40 text-indigo-200 text-xs font-semibold transition">
+              ✨ Play Dev
+            </button>
+            <button id="btn-end-turn" class="col-span-2 py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 disabled:bg-ocean-950/80 disabled:text-slate-500 border border-emerald-400/30 disabled:border-brass-400/10 text-white font-bold text-sm transition">
+              End Turn →
+            </button>
+          </div>
+        </div>
+
+        <!-- Scoreboard -->
+        <div class="p-4 border-b border-brass-400/20">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-display text-xs font-bold uppercase tracking-widest text-brass-300/80">Harbor Ledger</h3>
+            <span class="text-[10px] text-slate-400">First to 10 VP</span>
+          </div>
+          <div id="scoreboard-list" class="space-y-2"></div>
+        </div>
+
+        <!-- Game Log -->
+        <div class="p-4 flex-1 flex flex-col min-h-[160px]">
+          <h3 class="font-display text-xs font-bold uppercase tracking-widest text-brass-300/80 mb-2">Captain's Log</h3>
+          <div id="game-log" class="flex-1 overflow-y-auto space-y-1.5 pr-1 text-xs text-slate-300 max-h-56 lg:max-h-none"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- MODAL BACKDROP -->
+  <div id="modal-overlay" class="hidden fixed inset-0 bg-ocean-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div id="modal-box" class="w-full max-w-lg nautical-panel rounded-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-ocean-950/80 border-b border-brass-400/25 flex items-center justify-between">
+        <h3 id="modal-title" class="font-display font-bold text-base text-amber-100">Modal</h3>
+        <button id="modal-close-btn" class="text-slate-400 hover:text-amber-100 text-xl leading-none px-1">&times;</button>
+      </div>
+      <div id="modal-body" class="p-5 max-h-[75vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-200">
+    <div id="toast-msg" class="px-4 py-2 rounded-xl nautical-panel border-brass-400/50 text-amber-100 text-sm font-medium shadow-2xl"></div>
+  </div>
+
+  <!-- FIREBASE & GAME LOGIC -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /* =========================================================================
+       SOUND EFFECTS (Web Audio API)
+    ========================================================================= */
+    let soundEnabled = true;
+    let audioCtx = null;
+    function playTone(freq = 440, duration = 0.08, type = 'sine', vol = 0.06) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.value = vol;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.stop(audioCtx.currentTime + duration);
+      } catch {}
+    }
+    const sfxClick = () => playTone(520, 0.05, 'triangle', 0.05);
+    const sfxBuild = () => { playTone(380, 0.08, 'triangle', 0.07); setTimeout(() => playTone(580, 0.12, 'triangle', 0.06), 60); };
+    const sfxDice  = () => { playTone(260, 0.05, 'square', 0.04); setTimeout(() => playTone(330, 0.05, 'square', 0.04), 70); setTimeout(() => playTone(440, 0.08, 'triangle', 0.05), 140); };
+    const sfxAlert = () => { playTone(220, 0.14, 'sawtooth', 0.05); };
+
+    document.getElementById('sound-toggle-btn').addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-toggle-btn').textContent = soundEnabled ? '🔊' : '🔇';
+    });
+
+    /* =========================================================================
+       CONFETTI BURST (VICTORY)
+    ========================================================================= */
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#f0d590', '#d4a853', '#38bdf8', '#f87171', '#4ade80', '#ffffff'];
+      const particles = Array.from({ length: 140 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * 200,
+        vx: (Math.random() - 0.5) * 4,
+        vy: 2.5 + Math.random() * 4,
+        size: 5 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.2
+      }));
+      let frame = 0;
+      const tick = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vrot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+          ctx.restore();
+        });
+        frame++;
+        if (frame < 240) requestAnimationFrame(tick);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      };
+      requestAnimationFrame(tick);
+    }
+
+    /* =========================================================================
+       FIREBASE INIT
+    ========================================================================= */
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'catan-digital-online';
+const firebaseConfig = {
+  apiKey: "AIzaSyD2SsOGk8mMcNQn6JFz511CrxgGE029E5M",
+  authDomain: "catan-friends.firebaseapp.com",
+  projectId: "catan-friends",
+  storageBucket: "catan-friends.firebasestorage.app",
+  messagingSenderId: "881844270293",
+  appId: "1:881844270293:web:2032f1c643208b618a5e5c"
+};
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let roomCode = null;
+    let roomUnsub = null;
+    let roomData = null;
+    let G = null;
+    let mySeat = -1;
+    let localDiscardOpen = false;
+    let localTradeModalForId = null;
+    let lastProducedRoll = null; // triggers floating +1/+2 popups & hex pulse
+    let lastBuiltKey = null;     // triggers springy pop-in animation
+    let confettiPlayed = false;
+
+    const myClientKey = 'catan_online_uid';
+    let myUid = localStorage.getItem(myClientKey) || null;
+
+    const setAuthStatus = (text, color) => {
+      document.getElementById('auth-status-text').textContent = text;
+      const dot = document.getElementById('auth-status-dot');
+      dot.className = `w-2.5 h-2.5 rounded-full ${color}`;
+    };
+
+    async function initFirebase() {
+      if (!firebaseConfig) {
+        setAuthStatus('Firebase config not detected in this environment.', 'bg-red-500');
+        return;
+      }
+      try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        if (!myUid) {
+          myUid = currentUser?.uid || crypto.randomUUID();
+          localStorage.setItem(myClientKey, myUid);
+        }
+        setAuthStatus('Connected to harbor servers', 'bg-emerald-400');
+        document.getElementById('create-room-btn').disabled = false;
+        document.getElementById('join-room-btn').disabled = false;
+
+        const params = new URLSearchParams(window.location.search);
+        const urlRoom = params.get('room');
+        if (urlRoom) {
+          document.getElementById('join-code-input').value = urlRoom.toUpperCase();
+        }
+      } catch (err) {
+        console.error('Firebase init error:', err);
+        setAuthStatus('Failed to connect to Firebase.', 'bg-red-500');
+      }
+    }
+
+    const roomDocRef = (code) => doc(db, 'artifacts', appId, 'public', 'data', 'catan_rooms', code);
+
+    function genRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let s = '';
+      for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+      return `CATAN-${s}`;
+    }
+
+    /* =========================================================================
+       CONSTANTS & DEFINITIONS
+    ========================================================================= */
+    const RESOURCES = ['wood', 'brick', 'sheep', 'wheat', 'ore'];
+    const RES_META = {
+      wood:  { name: 'Wood',  short: 'W',  color: '#22c55e', bg: '#14532d', icon: '🌲' },
+      brick: { name: 'Brick', short: 'B',  color: '#ef4444', bg: '#7f1d1d', icon: '🧱' },
+      sheep: { name: 'Sheep', short: 'S',  color: '#a3e635', bg: '#365314', icon: '🐑' },
+      wheat: { name: 'Wheat', short: 'Wh', color: '#facc15', bg: '#713f12', icon: '🌾' },
+      ore:   { name: 'Ore',   short: 'O',  color: '#94a3b8', bg: '#334155', icon: '⛰️' },
+      desert:{ name: 'Desert',short: 'D',  color: '#d6a461', bg: '#451a03', icon: '🏜️' }
+    };
+    const PLAYER_PALETTE = [
+      { id: 'red',    label: 'Crimson', hex: '#ef4444' },
+      { id: 'blue',   label: 'Cobalt',  hex: '#3b82f6' },
+      { id: 'white',  label: 'Ivory',   hex: '#f1f5f9' },
+      { id: 'orange', label: 'Amber',   hex: '#f97316' }
+    ];
+    const DEV_META = {
+      knight:  { name: 'Knight', desc: 'Move the Robber and steal 1 random resource from an adjacent opponent. Counts toward Largest Army.' },
+      vp:      { name: 'Victory Point', desc: 'Worth +1 Victory Point! Kept hidden until you win.' },
+      road:    { name: 'Road Building', desc: 'Immediately build 2 roads for free.' },
+      plenty:  { name: 'Year of Plenty', desc: 'Take any 2 resources from the bank.' },
+      monopoly:{ name: 'Monopoly', desc: 'Pick 1 resource type; all other players give you all their cards of that type.' }
+    };
+    const NUMBER_PIPS = { 2:1, 3:2, 4:3, 5:4, 6:5, 8:5, 9:4, 10:3, 11:2, 12:1 };
+    const HEX_SIZE = 64;
+    const HEX_COORDS = [
+      {q:0, r:-2}, {q:1, r:-2}, {q:2, r:-2},
+      {q:-1, r:-1}, {q:0, r:-1}, {q:1, r:-1}, {q:2, r:-1},
+      {q:-2, r:0}, {q:-1, r:0}, {q:0, r:0}, {q:1, r:0}, {q:2, r:0},
+      {q:-2, r:1}, {q:-1, r:1}, {q:0, r:1}, {q:1, r:1},
+      {q:-2, r:2}, {q:-1, r:2}, {q:0, r:2}
+    ];
+    const DEFAULT_TERRAINS = [
+      'ore','sheep','wood',
+      'wheat','brick','sheep','brick',
+      'wheat','wood','desert','wood','ore',
+      'wood','ore','wheat','sheep',
+      'brick','wheat','sheep'
+    ];
+    const DEFAULT_NUMBERS = [10,2,9,12,6,4,10,9,11,3,8,8,3,4,5,5,6,11];
+    const COSTS = {
+      road:       { wood:1, brick:1 },
+      settlement: { wood:1, brick:1, wheat:1, sheep:1 },
+      city:       { wheat:2, ore:3 },
+      dev:        { wheat:1, sheep:1, ore:1 }
+    };
+
+    let zoomLevel = 1;
+    let actionMode = null;
+
+    function emptyRes() { return { wood:0, brick:0, sheep:0, wheat:0, ore:0 }; }
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+    function totalCards(res) { return res.wood + res.brick + res.sheep + res.wheat + res.ore; }
+    function hasCost(player, cost) { return Object.entries(cost).every(([k, v]) => player.resources[k] >= v); }
+    function payCost(player, cost) { Object.entries(cost).forEach(([k, v]) => { player.resources[k] -= v; }); }
+
+    const isMyTurn = () => G && mySeat === G.currentPlayer && G.phase !== 'gameover';
+
+    /* =========================================================================
+       LOBBY ACTIONS
+    ========================================================================= */
+    function getNameInput() {
+      return document.getElementById('display-name-input').value.trim() || `Captain-${Math.floor(Math.random()*90+10)}`;
+    }
+
+    document.getElementById('create-room-btn').addEventListener('click', async () => {
+      if (!db) return;
+      sfxClick();
+      const name = getNameInput();
+      const code = genRoomCode();
+      const newRoom = {
+        code,
+        hostId: myUid,
+        status: 'waiting',
+        randomizeBoard: true,
+        lobbyPlayers: [{ uid: myUid, name, color: PLAYER_PALETTE[0].hex }],
+        game: null,
+        updatedAt: Date.now()
+      };
+      try {
+        await setDoc(roomDocRef(code), newRoom);
+        subscribeToRoom(code);
+        toast(`Harbor ${code} opened!`);
+      } catch (err) {
+        console.error(err);
+        toast('Could not create room.');
+      }
+    });
+
+    document.getElementById('join-room-btn').addEventListener('click', async () => {
+      if (!db) return;
+      sfxClick();
+      const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+      if (!code) { toast('Enter a room code first.'); return; }
+      const name = getNameInput();
+      try {
+        const snap = await getDoc(roomDocRef(code));
+        if (!snap.exists()) { toast(`Room ${code} not found.`); return; }
+        const data = snap.data();
+
+        const existingLobby = (data.lobbyPlayers || []).find(p => p.uid === myUid);
+        const existingGame = data.game?.players?.find(p => p.uid === myUid);
+        if (existingLobby || existingGame) {
+          subscribeToRoom(code);
+          toast(`Rejoined ${code}!`);
+          return;
+        }
+        if (data.status !== 'waiting') { toast('Game already in progress.'); return; }
+        if ((data.lobbyPlayers || []).length >= 4) { toast('Room is full (4/4).'); return; }
+
+        const usedColors = new Set(data.lobbyPlayers.map(p => p.color));
+        const freeColor = (PLAYER_PALETTE.find(c => !usedColors.has(c.hex)) || PLAYER_PALETTE[0]).hex;
+        const updatedPlayers = [...data.lobbyPlayers, { uid: myUid, name, color: freeColor }];
+        await updateDoc(roomDocRef(code), { lobbyPlayers: updatedPlayers, updatedAt: Date.now() });
+        subscribeToRoom(code);
+      } catch (err) {
+        console.error(err);
+        toast('Failed to join room.');
+      }
+    });
+
+    document.getElementById('leave-room-btn').addEventListener('click', leaveRoom);
+    document.getElementById('new-game-btn').addEventListener('click', leaveRoom);
+
+    async function leaveRoom() {
+      if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+      if (roomCode && roomData?.status === 'waiting') {
+        try {
+          const remaining = roomData.lobbyPlayers.filter(p => p.uid !== myUid);
+          const nextHost = roomData.hostId === myUid ? (remaining[0]?.uid || myUid) : roomData.hostId;
+          await updateDoc(roomDocRef(roomCode), { lobbyPlayers: remaining, hostId: nextHost, updatedAt: Date.now() });
+        } catch {}
+      }
+      roomCode = null; roomData = null; G = null; mySeat = -1; actionMode = null; confettiPlayed = false;
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('setup-screen').classList.remove('hidden');
+      document.getElementById('lobby-waiting').classList.add('hidden');
+      document.getElementById('lobby-entry').classList.remove('hidden');
+      closeModal();
+    }
+
+    document.getElementById('copy-code-btn').addEventListener('click', () => {
+      if (!roomCode) return;
+      copyText(roomCode);
+      toast('Room code copied!');
+    });
+    document.getElementById('copy-link-btn').addEventListener('click', () => {
+      if (!roomCode) return;
+      const url = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
+      copyText(url);
+      toast('Shareable link copied!');
+    });
+
+    function copyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch {}
+      document.body.removeChild(ta);
+    }
+
+    document.getElementById('randomize-board-chk').addEventListener('change', async (e) => {
+      if (!roomCode || roomData?.hostId !== myUid) return;
+      await updateDoc(roomDocRef(roomCode), { randomizeBoard: e.target.checked });
+    });
+
+    document.getElementById('start-game-btn').addEventListener('click', async () => {
+      if (!roomCode || !roomData || roomData.hostId !== myUid) return;
+      if (roomData.lobbyPlayers.length < 2) { toast('Need at least 2 players to start.'); return; }
+      const game = createNewGameState(roomData.lobbyPlayers, roomData.randomizeBoard);
+      await updateDoc(roomDocRef(roomCode), { status: 'playing', game, updatedAt: Date.now() });
+    });
+
+    function subscribeToRoom(code) {
+      if (roomUnsub) roomUnsub();
+      roomCode = code;
+      roomUnsub = onSnapshot(roomDocRef(code), (snap) => {
+        if (!snap.exists()) { toast('Room was closed.'); leaveRoom(); return; }
+        const prevDice = G?.lastDice?.join(',') || '';
+        const prevTurn = G?.currentPlayer;
+        roomData = snap.data();
+
+        if (roomData.status === 'waiting') {
+          document.getElementById('setup-screen').classList.remove('hidden');
+          document.getElementById('game-screen').classList.add('hidden');
+          document.getElementById('lobby-entry').classList.add('hidden');
+          document.getElementById('lobby-waiting').classList.remove('hidden');
+          renderWaitingRoom();
+        } else if (roomData.status === 'playing' && roomData.game) {
+          G = roomData.game;
+          mySeat = G.players.findIndex(p => p.uid === myUid);
+          document.getElementById('setup-screen').classList.add('hidden');
+          document.getElementById('game-screen').classList.remove('hidden');
+          document.getElementById('hud-room-badge').textContent = roomCode;
+
+          const newDice = G.lastDice?.join(',') || '';
+          if (newDice && newDice !== prevDice) {
+            sfxDice();
+            const d1El = document.getElementById('die-1');
+            const d2El = document.getElementById('die-2');
+            d1El.classList.remove('dice-tumble');
+            d2El.classList.remove('dice-tumble');
+            void d1El.offsetWidth;
+            d1El.classList.add('dice-tumble');
+            d2El.classList.add('dice-tumble');
+            lastProducedRoll = G.lastDice[0] + G.lastDice[1];
+            setTimeout(() => { lastProducedRoll = null; }, 1800);
+          }
+
+          if (prevTurn !== undefined && prevTurn !== G.currentPlayer && mySeat === G.currentPlayer && G.phase !== 'gameover') {
+            toast('⚓ It is your turn!');
+            sfxClick();
+          }
+
+          renderAll();
+          checkRemotePrompts();
+        }
+      }, (err) => {
+        console.error('Snapshot error:', err);
+        toast('Connection issue — retrying...');
+      });
+    }
+
+    function renderWaitingRoom() {
+      const isHost = roomData.hostId === myUid;
+      document.getElementById('waiting-room-code').textContent = roomData.code;
+      document.getElementById('waiting-player-count').textContent = roomData.lobbyPlayers.length;
+
+      const list = document.getElementById('waiting-players-list');
+      list.innerHTML = roomData.lobbyPlayers.map(p => `
+        <div class="p-3 rounded-xl nautical-card flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-4 h-4 rounded-full ring-2 ring-white/30 shrink-0 shadow" style="background:${p.color}"></span>
+            <span class="text-sm font-semibold text-amber-50 truncate">${p.name}</span>
+          </div>
+          ${p.uid === roomData.hostId ? '<span class="text-[10px] px-2 py-0.5 rounded bg-brass-500/25 border border-brass-400/40 text-brass-300 font-bold uppercase">Host</span>' : ''}
+        </div>
+      `).join('');
+
+      const picker = document.getElementById('waiting-color-picker');
+      const me = roomData.lobbyPlayers.find(p => p.uid === myUid);
+      picker.innerHTML = PLAYER_PALETTE.map(c => {
+        const active = me?.color === c.hex;
+        return `<button type="button" data-color="${c.hex}" class="w-7 h-7 rounded-full border-2 transition ${active ? 'border-brass-300 scale-110 shadow-lg' : 'border-transparent opacity-60 hover:opacity-100'}" style="background:${c.hex}" title="${c.label}"></button>`;
+      }).join('');
+      picker.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const updated = roomData.lobbyPlayers.map(p => p.uid === myUid ? { ...p, color: btn.dataset.color } : p);
+          await updateDoc(roomDocRef(roomCode), { lobbyPlayers: updated });
+        });
+      });
+
+      const chk = document.getElementById('randomize-board-chk');
+      chk.checked = !!roomData.randomizeBoard;
+      chk.disabled = !isHost;
+      document.getElementById('start-game-btn').classList.toggle('hidden', !isHost);
+      document.getElementById('start-game-btn').disabled = roomData.lobbyPlayers.length < 2;
+    }
+
+    async function pushGameState(nextG) {
+      if (!roomCode) return;
+      G = nextG;
+      await updateDoc(roomDocRef(roomCode), { game: nextG, updatedAt: Date.now() });
+    }
+
+    /* =========================================================================
+       BOARD GEOMETRY GENERATION
+    ========================================================================= */
+    function axialToPixel(q, r, size = HEX_SIZE) {
+      const x = size * (Math.sqrt(3) * q + Math.sqrt(3) / 2 * r);
+      const y = size * (3 / 2 * r);
+      return { x, y };
+    }
+
+    function buildBoardGraph(randomize) {
+      const terrains = randomize ? shuffle(DEFAULT_TERRAINS) : [...DEFAULT_TERRAINS];
+      const numbers = randomize ? shuffle(DEFAULT_NUMBERS) : [...DEFAULT_NUMBERS];
+      const hexes = [], vertexMap = new Map(), vertices = [], edgeMap = new Map(), edges = [];
+      let numIdx = 0, robberHexId = 0;
+      const keyOf = (x, y) => `${Math.round(x * 10)},${Math.round(y * 10)}`;
+
+      HEX_COORDS.forEach((coord, hId) => {
+        const { x, y } = axialToPixel(coord.q, coord.r);
+        const terrain = terrains[hId];
+        const number = terrain === 'desert' ? null : numbers[numIdx++];
+        if (terrain === 'desert') robberHexId = hId;
+
+        const vIds = [];
+        for (let i = 0; i < 6; i++) {
+          const angle = (Math.PI / 180) * (60 * i - 30);
+          const vx = x + HEX_SIZE * Math.cos(angle);
+          const vy = y + HEX_SIZE * Math.sin(angle);
+          const vKey = keyOf(vx, vy);
+          if (!vertexMap.has(vKey)) {
+            const id = vertices.length;
+            vertexMap.set(vKey, id);
+            vertices.push({ id, x: vx, y: vy, hexIds: [], edgeIds: [], adjVertexIds: [], owner: null, building: null, port: null });
+          }
+          const vid = vertexMap.get(vKey);
+          vIds.push(vid);
+          if (!vertices[vid].hexIds.includes(hId)) vertices[vid].hexIds.push(hId);
+        }
+
+        const eIds = [];
+        for (let i = 0; i < 6; i++) {
+          const a = vIds[i], b = vIds[(i + 1) % 6];
+          const lo = Math.min(a, b), hi = Math.max(a, b);
+          const eKey = `${lo}-${hi}`;
+          if (!edgeMap.has(eKey)) {
+            const id = edges.length;
+            edgeMap.set(eKey, id);
+            edges.push({ id, v1: lo, v2: hi, hexIds: [], owner: null });
+            vertices[lo].edgeIds.push(id);
+            vertices[hi].edgeIds.push(id);
+            vertices[lo].adjVertexIds.push(hi);
+            vertices[hi].adjVertexIds.push(lo);
+          }
+          const eid = edgeMap.get(eKey);
+          eIds.push(eid);
+          if (!edges[eid].hexIds.includes(hId)) edges[eid].hexIds.push(hId);
+        }
+        hexes.push({ id: hId, q: coord.q, r: coord.r, x, y, terrain, number, vIds, eIds });
+      });
+
+      const boundaryEdges = edges.filter(e => e.hexIds.length === 1).map(e => {
+        const p1 = vertices[e.v1], p2 = vertices[e.v2];
+        const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+        return { edge: e, mx, my, angle: Math.atan2(my, mx) };
+      }).sort((a, b) => a.angle - b.angle);
+
+      const portTypes = randomize
+        ? shuffle(['3:1','wood','3:1','brick','3:1','sheep','3:1','wheat','ore'])
+        : ['3:1','wood','3:1','brick','3:1','sheep','3:1','wheat','ore'];
+
+      const ports = [];
+      const step = boundaryEdges.length / 9;
+      for (let i = 0; i < 9; i++) {
+        const idx = Math.floor(i * step + 1) % boundaryEdges.length;
+        const be = boundaryEdges[idx];
+        const type = portTypes[i];
+        const p1 = vertices[be.edge.v1], p2 = vertices[be.edge.v2];
+        const dist = Math.hypot(be.mx, be.my);
+        ports.push({ id: i, type, edgeId: be.edge.id, v1: p1.id, v2: p2.id, x: (be.mx / dist) * (dist + 38), y: (be.my / dist) * (dist + 38) });
+        p1.port = type; p2.port = type;
+      }
+      return { hexes, vertices, edges, ports, robberHexId };
+    }
+
+    function createDevDeck() {
+      const deck = [];
+      for (let i = 0; i < 14; i++) deck.push('knight');
+      for (let i = 0; i < 5; i++) deck.push('vp');
+      for (let i = 0; i < 2; i++) deck.push('road');
+      for (let i = 0; i < 2; i++) deck.push('plenty');
+      for (let i = 0; i < 2; i++) deck.push('monopoly');
+      return shuffle(deck);
+    }
+
+    function createNewGameState(lobbyPlayers, randomize) {
+      const board = buildBoardGraph(randomize);
+      const players = lobbyPlayers.map((lp, i) => ({
+        id: i, uid: lp.uid, name: lp.name, color: lp.color,
+        resources: emptyRes(), devCards: [], knightsPlayed: 0, longestRoad: 0
+      }));
+      return {
+        ...board,
+        players,
+        devDeck: createDevDeck(),
+        turn: 1,
+        currentPlayer: 0,
+        phase: 'setup',
+        setupRound: 1,
+        setupStep: 'settlement',
+        lastSetupSettlement: null,
+        hasRolled: false,
+        devPlayedThisTurn: false,
+        freeRoadsLeft: 0,
+        pendingDiscards: [],
+        pendingTrade: null,
+        longestRoadOwner: null,
+        largestArmyOwner: null,
+        lastDice: [null, null],
+        winnerId: null,
+        log: [
+          { text: `Voyage started with ${players.length} captains! Snake draft begins.`, cls: 'text-brass-300' },
+          { text: `${players[0].name}, place your first Settlement.`, cls: 'text-slate-300' }
+        ]
+      };
+    }
+
+    function pushLog(state, text, tone = 'slate') {
+      const colorMap = { amber:'text-brass-300', emerald:'text-emerald-300', red:'text-red-300', sky:'text-sky-300', indigo:'text-indigo-300', slate:'text-slate-300' };
+      state.log.unshift({ text, cls: colorMap[tone] || 'text-slate-300' });
+      if (state.log.length > 60) state.log.pop();
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add('opacity-0'), 2400);
+    }
+
+    /* =========================================================================
+       RULES & VALIDATION
+    ========================================================================= */
+    function isVertexDistanceValid(vid) {
+      const v = G.vertices[vid];
+      if (v.owner !== null) return false;
+      return v.adjVertexIds.every(adjId => G.vertices[adjId].owner === null);
+    }
+    function getValidSettlementVertices(playerId, isSetup) {
+      return G.vertices.filter(v => isVertexDistanceValid(v.id) && (isSetup || v.edgeIds.some(eid => G.edges[eid].owner === playerId))).map(v => v.id);
+    }
+    function getValidRoadEdges(playerId, isSetup) {
+      return G.edges.filter(e => {
+        if (e.owner !== null) return false;
+        if (isSetup) return e.v1 === G.lastSetupSettlement || e.v2 === G.lastSetupSettlement;
+        if (G.vertices[e.v1].owner === playerId || G.vertices[e.v2].owner === playerId) return true;
+        const checkV = (vid) => {
+          const v = G.vertices[vid];
+          if (v.owner !== null && v.owner !== playerId) return false;
+          return v.edgeIds.some(eid => G.edges[eid].owner === playerId);
+        };
+        return checkV(e.v1) || checkV(e.v2);
+      }).map(e => e.id);
+    }
+    function getValidCityVertices(playerId) {
+      return G.vertices.filter(v => v.owner === playerId && v.building === 'settlement').map(v => v.id);
+    }
+
+    function calcLongestRoad(state, playerId) {
+      const pEdges = state.edges.filter(e => e.owner === playerId);
+      if (pEdges.length === 0) return 0;
+      const visited = new Set();
+      let maxLen = 0;
+      function dfs(vid, len) {
+        if (len > maxLen) maxLen = len;
+        const v = state.vertices[vid];
+        if (len > 0 && v.owner !== null && v.owner !== playerId) return;
+        for (const eid of v.edgeIds) {
+          const e = state.edges[eid];
+          if (e.owner !== playerId || visited.has(eid)) continue;
+          visited.add(eid);
+          dfs(e.v1 === vid ? e.v2 : e.v1, len + 1);
+          visited.delete(eid);
+        }
+      }
+      const startVerts = new Set();
+      pEdges.forEach(e => { startVerts.add(e.v1); startVerts.add(e.v2); });
+      startVerts.forEach(vid => dfs(vid, 0));
+      return maxLen;
+    }
+
+    function updateAchievements(state) {
+      state.players.forEach(p => { p.longestRoad = calcLongestRoad(state, p.id); });
+      let curLR = state.longestRoadOwner !== null ? state.players[state.longestRoadOwner].longestRoad : 4;
+      state.players.forEach(p => {
+        if (p.longestRoad > curLR) {
+          curLR = p.longestRoad;
+          if (state.longestRoadOwner !== p.id) {
+            state.longestRoadOwner = p.id;
+            pushLog(state, `🏆 ${p.name} claimed Longest Road (${p.longestRoad})!`, 'amber');
+          }
+        }
+      });
+      let curLA = state.largestArmyOwner !== null ? state.players[state.largestArmyOwner].knightsPlayed : 2;
+      state.players.forEach(p => {
+        if (p.knightsPlayed > curLA) {
+          curLA = p.knightsPlayed;
+          if (state.largestArmyOwner !== p.id) {
+            state.largestArmyOwner = p.id;
+            pushLog(state, `⚔️ ${p.name} claimed Largest Army (${p.knightsPlayed} Knights)!`, 'amber');
+          }
+        }
+      });
+    }
+
+    function calcVP(state, playerId, includeHiddenDev = false) {
+      let vp = 0;
+      state.vertices.forEach(v => { if (v.owner === playerId) vp += (v.building === 'city' ? 2 : 1); });
+      if (state.longestRoadOwner === playerId) vp += 2;
+      if (state.largestArmyOwner === playerId) vp += 2;
+      if (includeHiddenDev) vp += state.players[playerId].devCards.filter(c => c.type === 'vp').length;
+      return vp;
+    }
+
+    function checkWin(state) {
+      for (const p of state.players) {
+        if (calcVP(state, p.id, true) >= 10) {
+          state.phase = 'gameover';
+          state.winnerId = p.id;
+          pushLog(state, `🏆 ${p.name} reached 10+ VP and won the game!`, 'amber');
+          return true;
+        }
+      }
+      return false;
+    }
+
+    /* =========================================================================
+       CORE GAME ACTIONS (SYNCED TO FIRESTORE)
+    ========================================================================= */
+    async function handleVertexClick(vid) {
+      if (!isMyTurn()) return;
+      const state = structuredClone(G);
+      const p = state.players[state.currentPlayer];
+
+      if (state.phase === 'setup' && state.setupStep === 'settlement') {
+        if (!getValidSettlementVertices(p.id, true).includes(vid)) return;
+        state.vertices[vid].owner = p.id;
+        state.vertices[vid].building = 'settlement';
+        state.lastSetupSettlement = vid;
+        state.setupStep = 'road';
+        lastBuiltKey = `v-${vid}`;
+        pushLog(state, `${p.name} placed a Settlement.`);
+        if (state.setupRound === 2) {
+          const gained = [];
+          state.vertices[vid].hexIds.forEach(hid => {
+            const hex = state.hexes[hid];
+            if (hex.terrain !== 'desert') { p.resources[hex.terrain]++; gained.push(RES_META[hex.terrain].icon); }
+          });
+          if (gained.length) pushLog(state, `${p.name} collected starting resources: ${gained.join(' ')}`, 'emerald');
+        }
+        sfxBuild();
+        await pushGameState(state);
+        return;
+      }
+
+      if (state.phase === 'main' && actionMode === 'settlement') {
+        if (!getValidSettlementVertices(p.id, false).includes(vid)) return;
+        payCost(p, COSTS.settlement);
+        state.vertices[vid].owner = p.id;
+        state.vertices[vid].building = 'settlement';
+        actionMode = null;
+        lastBuiltKey = `v-${vid}`;
+        pushLog(state, `${p.name} built a Settlement!`, 'emerald');
+        updateAchievements(state);
+        checkWin(state);
+        sfxBuild();
+        await pushGameState(state);
+        return;
+      }
+
+      if (state.phase === 'main' && actionMode === 'city') {
+        if (!getValidCityVertices(p.id).includes(vid)) return;
+        payCost(p, COSTS.city);
+        state.vertices[vid].building = 'city';
+        actionMode = null;
+        lastBuiltKey = `v-${vid}`;
+        pushLog(state, `${p.name} upgraded to a City!`, 'amber');
+        updateAchievements(state);
+        checkWin(state);
+        sfxBuild();
+        await pushGameState(state);
+      }
+    }
+
+    async function handleEdgeClick(eid) {
+      if (!isMyTurn()) return;
+      const state = structuredClone(G);
+      const p = state.players[state.currentPlayer];
+
+      if (state.phase === 'setup' && state.setupStep === 'road') {
+        if (!getValidRoadEdges(p.id, true).includes(eid)) return;
+        state.edges[eid].owner = p.id;
+        lastBuiltKey = `e-${eid}`;
+        pushLog(state, `${p.name} placed a Road.`);
+        advanceSetupTurn(state);
+        sfxBuild();
+        await pushGameState(state);
+        return;
+      }
+
+      if (state.phase === 'main' && actionMode === 'road') {
+        if (!getValidRoadEdges(p.id, false).includes(eid)) return;
+        if (state.freeRoadsLeft > 0) {
+          state.freeRoadsLeft--;
+          pushLog(state, `${p.name} placed a free Road (${state.freeRoadsLeft} left).`, 'indigo');
+          if (state.freeRoadsLeft === 0) actionMode = null;
+        } else {
+          payCost(p, COSTS.road);
+          actionMode = null;
+          pushLog(state, `${p.name} built a Road.`, 'emerald');
+        }
+        state.edges[eid].owner = p.id;
+        lastBuiltKey = `e-${eid}`;
+        updateAchievements(state);
+        checkWin(state);
+        sfxBuild();
+        await pushGameState(state);
+      }
+    }
+
+    function advanceSetupTurn(state) {
+      const n = state.players.length;
+      state.setupStep = 'settlement';
+      state.lastSetupSettlement = null;
+      if (state.setupRound === 1) {
+        if (state.currentPlayer < n - 1) state.currentPlayer++;
+        else state.setupRound = 2;
+      } else {
+        if (state.currentPlayer > 0) state.currentPlayer--;
+        else {
+          state.phase = 'main';
+          state.currentPlayer = 0;
+          state.hasRolled = false;
+          pushLog(state, `Setup complete! ${state.players[0].name}'s turn — Roll the dice!`, 'amber');
+        }
+      }
+    }
+
+    async function handleHexClick(hid) {
+      if (!isMyTurn() || G.phase !== 'robber_move') return;
+      if (hid === G.robberHexId) { toast('Move the Robber to a different hex!'); return; }
+      const state = structuredClone(G);
+      state.robberHexId = hid;
+      const p = state.players[state.currentPlayer];
+      pushLog(state, `${p.name} moved the Robber.`, 'red');
+
+      const hex = state.hexes[hid];
+      const victims = [...new Set(hex.vIds.map(vid => state.vertices[vid].owner)
+        .filter(oid => oid !== null && oid !== p.id && totalCards(state.players[oid].resources) > 0))];
+
+      state.phase = 'main';
+      if (victims.length === 1) {
+        stealFrom(state, p.id, victims[0]);
+        await pushGameState(state);
+      } else if (victims.length > 1) {
+        await pushGameState(state);
+        showStealModal(victims);
+      } else {
+        await pushGameState(state);
+      }
+    }
+
+    function stealFrom(state, thiefId, victimId) {
+      const thief = state.players[thiefId];
+      const victim = state.players[victimId];
+      const pool = [];
+      RESOURCES.forEach(r => { for (let i = 0; i < victim.resources[r]; i++) pool.push(r); });
+      if (!pool.length) return;
+      const stolen = pool[Math.floor(Math.random() * pool.length)];
+      victim.resources[stolen]--;
+      thief.resources[stolen]++;
+      pushLog(state, `${thief.name} stole 1 random resource from ${victim.name}!`, 'red');
+    }
+
+    async function rollDice() {
+      if (!isMyTurn() || G.phase !== 'main' || G.hasRolled) return;
+      const state = structuredClone(G);
+      const d1 = Math.floor(Math.random() * 6) + 1;
+      const d2 = Math.floor(Math.random() * 6) + 1;
+      const sum = d1 + d2;
+      state.lastDice = [d1, d2];
+      state.hasRolled = true;
+      const p = state.players[state.currentPlayer];
+      pushLog(state, `${p.name} rolled a ${sum} (${d1} + ${d2}).`, sum === 7 ? 'red' : 'amber');
+
+      if (sum === 7) {
+        const mustDiscard = state.players.filter(pl => totalCards(pl.resources) > 7).map(pl => pl.id);
+        if (mustDiscard.length > 0) {
+          state.phase = 'discard_wait';
+          state.pendingDiscards = mustDiscard;
+          pushLog(state, `Waiting for ${mustDiscard.length} player(s) to discard half their cards...`, 'red');
+        } else {
+          state.phase = 'robber_move';
+        }
+      } else {
+        const gains = {};
+        state.hexes.forEach(hex => {
+          if (hex.number !== sum || hex.id === state.robberHexId) return;
+          hex.vIds.forEach(vid => {
+            const v = state.vertices[vid];
+            if (v.owner === null) return;
+            const amt = v.building === 'city' ? 2 : 1;
+            state.players[v.owner].resources[hex.terrain] += amt;
+            if (!gains[v.owner]) gains[v.owner] = [];
+            for (let i = 0; i < amt; i++) gains[v.owner].push(RES_META[hex.terrain].icon);
+          });
+        });
+        const entries = Object.entries(gains);
+        if (!entries.length) pushLog(state, 'No resources produced this roll.');
+        else entries.forEach(([oid, icons]) => pushLog(state, `${state.players[+oid].name} received ${icons.join(' ')}`, 'emerald'));
+      }
+      await pushGameState(state);
+    }
+
+    async function buyDevCard() {
+      if (!isMyTurn() || !G.hasRolled || G.devDeck.length === 0) return;
+      const state = structuredClone(G);
+      const p = state.players[state.currentPlayer];
+      if (!hasCost(p, COSTS.dev)) return;
+      payCost(p, COSTS.dev);
+      const card = state.devDeck.pop();
+      p.devCards.push({ type: card, boughtTurn: state.turn });
+      pushLog(state, `${p.name} bought a Development Card.`, 'indigo');
+      toast(`Drew: ${DEV_META[card].name}!`);
+      checkWin(state);
+      sfxBuild();
+      await pushGameState(state);
+    }
+
+    async function endTurn() {
+      if (!isMyTurn() || G.phase !== 'main' || !G.hasRolled || G.freeRoadsLeft > 0) return;
+      const state = structuredClone(G);
+      actionMode = null;
+      state.hasRolled = false;
+      state.devPlayedThisTurn = false;
+      state.pendingTrade = null;
+      state.currentPlayer = (state.currentPlayer + 1) % state.players.length;
+      if (state.currentPlayer === 0) state.turn++;
+      pushLog(state, `— ${state.players[state.currentPlayer].name}'s turn (Turn ${state.turn}) —`);
+      await pushGameState(state);
+    }
+
+    /* =========================================================================
+       REMOTE PROMPTS
+    ========================================================================= */
+    function checkRemotePrompts() {
+      if (G.phase === 'gameover' && G.winnerId !== null) {
+        if (!confettiPlayed) { confettiPlayed = true; launchConfetti(); }
+        showVictoryModal(G.players[G.winnerId]);
+        return;
+      } else {
+        confettiPlayed = false;
+      }
+
+      if (G.phase === 'discard_wait' && G.pendingDiscards.includes(mySeat)) {
+        if (!localDiscardOpen) {
+          localDiscardOpen = true;
+          sfxAlert();
+          showMyDiscardModal();
+        }
+        return;
+      } else {
+        localDiscardOpen = false;
+      }
+
+      const tr = G.pendingTrade;
+      if (tr && tr.fromId !== mySeat && !(tr.declinedBy || []).includes(mySeat)) {
+        if (localTradeModalForId !== tr.id) {
+          localTradeModalForId = tr.id;
+          sfxAlert();
+          showIncomingTradeModal(tr);
+        }
+      } else if (!tr && localTradeModalForId) {
+        localTradeModalForId = null;
+        closeModal();
+      }
+    }
+
+    /* =========================================================================
+       MODALS
+    ========================================================================= */
+    const modalOverlay = document.getElementById('modal-overlay');
+    const modalTitle = document.getElementById('modal-title');
+    const modalBody = document.getElementById('modal-body');
+    const modalCloseBtn = document.getElementById('modal-close-btn');
+
+    function openModal(title, html, closable = true) {
+      modalTitle.textContent = title;
+      modalBody.innerHTML = html;
+      modalCloseBtn.classList.toggle('hidden', !closable);
+      modalOverlay.classList.remove('hidden');
+    }
+    function closeModal() { modalOverlay.classList.add('hidden'); }
+    modalCloseBtn.addEventListener('click', closeModal);
+
+    function showMyDiscardModal() {
+      const p = G.players[mySeat];
+      const mustDrop = Math.floor(totalCards(p.resources) / 2);
+      const selected = emptyRes();
+      const selectedTotal = () => totalCards(selected);
+
+      const render = () => {
+        openModal(`Discard ${mustDrop} Cards`, `
+          <p class="text-sm text-slate-300 mb-3">A 7 was rolled! You have ${totalCards(p.resources)} cards and must discard <strong class="text-red-400">${mustDrop}</strong>.</p>
+          <div class="space-y-2 mb-4">
+            ${RESOURCES.map(r => `
+              <div class="flex items-center justify-between nautical-card rounded-xl px-3 py-2">
+                <span class="text-sm font-medium">${RES_META[r].icon} ${RES_META[r].name} <span class="text-xs text-slate-400">(${p.resources[r]})</span></span>
+                <div class="flex items-center gap-2">
+                  <button data-r="${r}" data-d="-1" class="disc-btn w-7 h-7 rounded bg-ocean-900 hover:bg-ocean-800 font-bold">-</button>
+                  <span class="w-5 text-center font-bold text-brass-300">${selected[r]}</span>
+                  <button data-r="${r}" data-d="1" class="disc-btn w-7 h-7 rounded bg-ocean-900 hover:bg-ocean-800 font-bold">+</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <button id="confirm-discard" ${selectedTotal() === mustDrop ? '' : 'disabled'}
+            class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:bg-slate-800 disabled:text-slate-500 font-bold text-sm transition">
+            Confirm Discard (${selectedTotal()} / ${mustDrop})
+          </button>
+        `, false);
+
+        modalBody.querySelectorAll('.disc-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const r = btn.dataset.r, d = +btn.dataset.d;
+            const next = selected[r] + d;
+            if (next >= 0 && next <= p.resources[r] && (d < 0 || selectedTotal() < mustDrop)) {
+              selected[r] = next; render();
+            }
+          });
+        });
+        document.getElementById('confirm-discard').addEventListener('click', async () => {
+          const state = structuredClone(G);
+          payCost(state.players[mySeat], selected);
+          state.pendingDiscards = state.pendingDiscards.filter(id => id !== mySeat);
+          pushLog(state, `${state.players[mySeat].name} discarded ${mustDrop} cards.`, 'red');
+          if (state.pendingDiscards.length === 0) {
+            state.phase = 'robber_move';
+            pushLog(state, `${state.players[state.currentPlayer].name}, move the Robber!`, 'amber');
+          }
+          localDiscardOpen = false;
+          closeModal();
+          await pushGameState(state);
+        });
+      };
+      render();
+    }
+
+    function showStealModal(victimIds) {
+      openModal('Choose a player to steal from', `
+        <div class="space-y-2">
+          ${victimIds.map(vid => {
+            const v = G.players[vid];
+            return `<button data-vid="${vid}" class="steal-btn w-full flex items-center justify-between p-3 rounded-xl nautical-card hover:border-brass-400/60 transition">
+              <span class="flex items-center gap-2 font-semibold"><span class="w-3.5 h-3.5 rounded-full" style="background:${v.color}"></span>${v.name}</span>
+              <span class="text-xs text-slate-400">${totalCards(v.resources)} cards</span>
+            </button>`;
+          }).join('')}
+        </div>
+      `, false);
+      modalBody.querySelectorAll('.steal-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const state = structuredClone(G);
+          stealFrom(state, state.currentPlayer, +btn.dataset.vid);
+          closeModal();
+          await pushGameState(state);
+        });
+      });
+    }
+
+    function getPortRate(playerId, resource) {
+      let rate = 4;
+      G.vertices.forEach(v => {
+        if (v.owner === playerId && v.port) {
+          if (v.port === '3:1' && rate > 3) rate = 3;
+          if (v.port === resource) rate = 2;
+        }
+      });
+      return rate;
+    }
+
+    function showTradeModal() {
+      if (!isMyTurn()) return;
+      const p = G.players[mySeat];
+      let tab = 'bank', giveRes = 'wood', getRes = 'brick';
+      const offer = emptyRes(), request = emptyRes();
+
+      const render = () => {
+        const rate = getPortRate(p.id, giveRes);
+        const canBank = p.resources[giveRes] >= rate && giveRes !== getRes;
+        const canSend = totalCards(offer) > 0 && totalCards(request) > 0 && hasCost(p, offer);
+
+        openModal('Trade Resources', `
+          <div class="flex gap-2 mb-4">
+            <button id="tab-bank" class="flex-1 py-2 rounded-xl text-xs font-bold border ${tab==='bank'?'bg-brass-500/20 border-brass-400 text-brass-300':'bg-ocean-950 border-brass-400/20 text-slate-400'}">Harbor / Bank</button>
+            <button id="tab-player" class="flex-1 py-2 rounded-xl text-xs font-bold border ${tab==='player'?'bg-sky-500/20 border-sky-400 text-sky-300':'bg-ocean-950 border-brass-400/20 text-slate-400'}">Propose to Players</button>
+          </div>
+          ${tab === 'bank' ? `
+            <div class="grid grid-cols-2 gap-3 mb-4">
+              <div>
+                <label class="text-xs text-slate-400 block mb-1">Give (${rate}x)</label>
+                <select id="bank-give" class="w-full bg-ocean-950 border border-brass-400/30 rounded-xl p-2 text-sm text-amber-50">
+                  ${RESOURCES.map(r => `<option value="${r}" ${r===giveRes?'selected':''}>${RES_META[r].icon} ${RES_META[r].name} (${p.resources[r]})</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="text-xs text-slate-400 block mb-1">Receive (1x)</label>
+                <select id="bank-get" class="w-full bg-ocean-950 border border-brass-400/30 rounded-xl p-2 text-sm text-amber-50">
+                  ${RESOURCES.map(r => `<option value="${r}" ${r===getRes?'selected':''}>${RES_META[r].icon} ${RES_META[r].name}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <button id="do-bank-trade" ${canBank?'':'disabled'} class="w-full py-2.5 rounded-xl brass-btn disabled:opacity-40 font-bold text-sm">
+              Trade ${rate} ${RES_META[giveRes].name} → 1 ${RES_META[getRes].name}
+            </button>
+          ` : `
+            <div class="grid grid-cols-2 gap-3 mb-4 text-xs">
+              <div>
+                <div class="font-bold text-emerald-400 mb-1.5">You Give</div>
+                ${RESOURCES.map(r => `
+                  <div class="flex items-center justify-between mb-1 nautical-card px-2 py-1 rounded-lg">
+                    <span>${RES_META[r].icon} ${offer[r]}</span>
+                    <div class="flex gap-1">
+                      <button data-side="offer" data-r="${r}" data-d="-1" class="tr-btn w-5 h-5 rounded bg-ocean-900">-</button>
+                      <button data-side="offer" data-r="${r}" data-d="1" class="tr-btn w-5 h-5 rounded bg-ocean-900">+</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+              <div>
+                <div class="font-bold text-sky-400 mb-1.5">You Want</div>
+                ${RESOURCES.map(r => `
+                  <div class="flex items-center justify-between mb-1 nautical-card px-2 py-1 rounded-lg">
+                    <span>${RES_META[r].icon} ${request[r]}</span>
+                    <div class="flex gap-1">
+                      <button data-side="req" data-r="${r}" data-d="-1" class="tr-btn w-5 h-5 rounded bg-ocean-900">-</button>
+                      <button data-side="req" data-r="${r}" data-d="1" class="tr-btn w-5 h-5 rounded bg-ocean-900">+</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            <button id="send-trade-offer" ${canSend?'':'disabled'} class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-sm transition">
+              Send Offer to All Players
+            </button>
+          `}
+        `);
+
+        document.getElementById('tab-bank').addEventListener('click', () => { tab = 'bank'; render(); });
+        document.getElementById('tab-player').addEventListener('click', () => { tab = 'player'; render(); });
+
+        if (tab === 'bank') {
+          document.getElementById('bank-give').addEventListener('change', e => { giveRes = e.target.value; render(); });
+          document.getElementById('bank-get').addEventListener('change', e => { getRes = e.target.value; render(); });
+          document.getElementById('do-bank-trade').addEventListener('click', async () => {
+            const state = structuredClone(G);
+            state.players[mySeat].resources[giveRes] -= rate;
+            state.players[mySeat].resources[getRes] += 1;
+            pushLog(state, `${p.name} traded ${rate} ${RES_META[giveRes].icon} for 1 ${RES_META[getRes].icon} (${rate}:1).`, 'sky');
+            closeModal();
+            await pushGameState(state);
+          });
+        } else {
+          modalBody.querySelectorAll('.tr-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const r = btn.dataset.r, d = +btn.dataset.d;
+              if (btn.dataset.side === 'offer') offer[r] = Math.max(0, Math.min(p.resources[r], offer[r] + d));
+              else request[r] = Math.max(0, request[r] + d);
+              render();
+            });
+          });
+          document.getElementById('send-trade-offer').addEventListener('click', async () => {
+            const state = structuredClone(G);
+            state.pendingTrade = { id: Date.now(), fromId: mySeat, offer, request, declinedBy: [] };
+            pushLog(state, `${p.name} proposed a trade offer!`, 'sky');
+            closeModal();
+            await pushGameState(state);
+          });
+        }
+      };
+      render();
+    }
+
+    function showIncomingTradeModal(tr) {
+      const sender = G.players[tr.fromId];
+      const me = G.players[mySeat];
+      const canAccept = hasCost(me, tr.request);
+      const fmt = (res) => RESOURCES.filter(r => res[r] > 0).map(r => `${res[r]} ${RES_META[r].icon}`).join(', ') || 'Nothing';
+
+      openModal(`Trade Offer from ${sender.name}`, `
+        <div class="space-y-3 mb-4 text-sm">
+          <div class="p-3 rounded-xl nautical-card flex justify-between">
+            <span class="text-emerald-400 font-semibold">You Receive:</span>
+            <span class="font-bold text-amber-50">${fmt(tr.offer)}</span>
+          </div>
+          <div class="p-3 rounded-xl nautical-card flex justify-between">
+            <span class="text-sky-400 font-semibold">You Give:</span>
+            <span class="font-bold text-amber-50">${fmt(tr.request)}</span>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button id="decline-trade-btn" class="flex-1 py-2.5 rounded-xl bg-ocean-900 hover:bg-ocean-800 border border-brass-400/20 text-slate-200 font-bold text-sm">Decline</button>
+          <button id="accept-trade-btn" ${canAccept?'':'disabled'} class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-sm">
+            ${canAccept ? 'Accept Trade' : 'Not enough cards'}
+          </button>
+        </div>
+      `, false);
+
+      document.getElementById('decline-trade-btn').addEventListener('click', async () => {
+        const state = structuredClone(G);
+        if (state.pendingTrade && state.pendingTrade.id === tr.id) {
+          state.pendingTrade.declinedBy.push(mySeat);
+        }
+        closeModal();
+        await pushGameState(state);
+      });
+      document.getElementById('accept-trade-btn').addEventListener('click', async () => {
+        const state = structuredClone(G);
+        if (!state.pendingTrade || state.pendingTrade.id !== tr.id) { closeModal(); return; }
+        const s = state.players[tr.fromId];
+        const m = state.players[mySeat];
+        payCost(s, tr.offer); payCost(m, tr.request);
+        RESOURCES.forEach(r => { s.resources[r] += tr.request[r]; m.resources[r] += tr.offer[r]; });
+        state.pendingTrade = null;
+        pushLog(state, `${m.name} accepted ${s.name}'s trade!`, 'sky');
+        closeModal();
+        await pushGameState(state);
+      });
+    }
+
+    function showDevHandModal() {
+      const p = G.players[mySeat];
+      openModal(`Your Development Cards`, `
+        ${p.devCards.length === 0 ? `<p class="text-sm text-slate-400">You don't have any Development Cards.</p>` : `
+          <div class="space-y-2.5">
+            ${p.devCards.map((c, idx) => {
+              const canPlay = isMyTurn() && c.type !== 'vp' && !G.devPlayedThisTurn && c.boughtTurn < G.turn && G.phase === 'main';
+              return `<div class="p-3 rounded-xl nautical-card flex items-start justify-between gap-3">
+                <div>
+                  <div class="font-display font-bold text-sm text-indigo-300">${DEV_META[c.type].name}</div>
+                  <div class="text-xs text-slate-400 mt-0.5">${DEV_META[c.type].desc}</div>
+                  ${c.type !== 'vp' && c.boughtTurn === G.turn ? `<div class="text-[10px] text-amber-400 mt-1">Can't play on the turn bought</div>` : ''}
+                </div>
+                ${c.type !== 'vp' ? `<button data-idx="${idx}" ${canPlay?'':'disabled'} class="play-dev-btn shrink-0 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 text-xs font-bold">Play</button>` : `<span class="text-xs font-bold text-brass-300 shrink-0">+1 VP</span>`}
+              </div>`;
+            }).join('')}
+          </div>
+        `}
+      `);
+
+      modalBody.querySelectorAll('.play-dev-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const idx = +btn.dataset.idx;
+          const card = p.devCards[idx];
+          closeModal();
+          if (card.type === 'plenty') { showYearOfPlentyModal(idx); return; }
+          if (card.type === 'monopoly') { showMonopolyModal(idx); return; }
+
+          const state = structuredClone(G);
+          state.players[mySeat].devCards.splice(idx, 1);
+          state.devPlayedThisTurn = true;
+          if (card.type === 'knight') {
+            state.players[mySeat].knightsPlayed++;
+            pushLog(state, `${p.name} played a Knight! Move the Robber.`, 'indigo');
+            updateAchievements(state);
+            checkWin(state);
+            state.phase = 'robber_move';
+          } else if (card.type === 'road') {
+            state.freeRoadsLeft = 2;
+            actionMode = 'road';
+            pushLog(state, `${p.name} played Road Building! Place 2 free roads.`, 'indigo');
+          }
+          await pushGameState(state);
+        });
+      });
+    }
+
+    function showYearOfPlentyModal(cardIdx) {
+      let picks = [];
+      const render = () => {
+        openModal('Year of Plenty — Pick 2 Resources', `
+          <div class="grid grid-cols-5 gap-2 mb-4">
+            ${RESOURCES.map(r => `<button data-r="${r}" class="yop-btn py-3 rounded-xl nautical-card hover:border-brass-400 flex flex-col items-center gap-1">
+              <span class="text-xl">${RES_META[r].icon}</span><span class="text-[10px] text-amber-100">${RES_META[r].name}</span>
+            </button>`).join('')}
+          </div>
+          <p class="text-xs text-slate-400 text-center">Selected: ${picks.map(r => RES_META[r].icon).join(' ') || 'None'}</p>
+        `, false);
+        modalBody.querySelectorAll('.yop-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            picks.push(btn.dataset.r);
+            if (picks.length === 2) {
+              const state = structuredClone(G);
+              state.players[mySeat].devCards.splice(cardIdx, 1);
+              state.devPlayedThisTurn = true;
+              picks.forEach(r => state.players[mySeat].resources[r]++);
+              pushLog(state, `${state.players[mySeat].name} played Year of Plenty (${picks.map(r=>RES_META[r].icon).join(' ')}).`, 'indigo');
+              closeModal();
+              await pushGameState(state);
+            } else render();
+          });
+        });
+      };
+      render();
+    }
+
+    function showMonopolyModal(cardIdx) {
+      openModal('Monopoly — Choose a Resource', `
+        <p class="text-xs text-slate-400 mb-3">All other players give you all of their cards of this type.</p>
+        <div class="grid grid-cols-5 gap-2">
+          ${RESOURCES.map(r => `<button data-r="${r}" class="mono-btn py-3 rounded-xl nautical-card hover:border-brass-400 flex flex-col items-center gap-1">
+            <span class="text-xl">${RES_META[r].icon}</span><span class="text-[10px] text-amber-100">${RES_META[r].name}</span>
+          </button>`).join('')}
+        </div>
+      `, false);
+      modalBody.querySelectorAll('.mono-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const r = btn.dataset.r;
+          const state = structuredClone(G);
+          state.players[mySeat].devCards.splice(cardIdx, 1);
+          state.devPlayedThisTurn = true;
+          let stolen = 0;
+          state.players.forEach(o => { if (o.id !== mySeat) { stolen += o.resources[r]; o.resources[r] = 0; } });
+          state.players[mySeat].resources[r] += stolen;
+          pushLog(state, `${state.players[mySeat].name} played Monopoly on ${RES_META[r].name} and collected ${stolen}!`, 'indigo');
+          closeModal();
+          await pushGameState(state);
+        });
+      });
+    }
+
+    function showVictoryModal(winner) {
+      const isHost = roomData?.hostId === myUid;
+      openModal('🏆 Victory!', `
+        <div class="text-center py-4">
+          <div class="w-16 h-16 mx-auto rounded-full mb-3 ring-4 ring-brass-400/70 shadow-lg" style="background:${winner.color}"></div>
+          <h2 class="font-display text-2xl font-extrabold text-amber-50">${winner.name} Wins!</h2>
+          <p class="text-brass-300 font-bold text-lg mt-1">${calcVP(G, winner.id, true)} Victory Points</p>
+          <div class="mt-5 text-left space-y-1.5 nautical-card p-3 rounded-xl text-xs">
+            ${G.players.map(p => `
+              <div class="flex justify-between">
+                <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:${p.color}"></span>${p.name}</span>
+                <span class="font-bold text-amber-100">${calcVP(G, p.id, true)} VP · Road ${p.longestRoad} · Army ${p.knightsPlayed}</span>
+              </div>
+            `).join('')}
+          </div>
+          ${isHost ? `<button id="rematch-btn" class="mt-5 w-full py-2.5 rounded-xl brass-btn font-bold text-sm">Start Rematch</button>`
+                   : `<p class="mt-4 text-xs text-slate-400">Waiting for host to start a rematch...</p>`}
+        </div>
+      `, false);
+      if (isHost) {
+        document.getElementById('rematch-btn').addEventListener('click', async () => {
+          closeModal();
+          confettiPlayed = false;
+          const newG = createNewGameState(roomData.lobbyPlayers, roomData.randomizeBoard);
+          await pushGameState(newG);
+        });
+      }
+    }
+
+    /* =========================================================================
+       ILLUSTRATED SVG HEX ART & BOARD RENDERING
+    ========================================================================= */
+    function renderTerrainArt(el, g, hex) {
+      const cx = hex.x, cy = hex.y;
+      if (hex.terrain === 'wood') {
+        // Pine forest with gentle wind sway
+        const trees = [
+          { dx: -24, dy: -8, s: 0.9 },
+          { dx: 24,  dy: -10, s: 0.85 },
+          { dx: -16, dy: 24, s: 0.78 },
+          { dx: 18,  dy: 22, s: 0.8 },
+          { dx: 0,   dy: -30, s: 0.95 }
+        ];
+        trees.forEach((t, i) => {
+          const tg = el('g', { transform: `translate(${cx + t.dx},${cy + t.dy}) scale(${t.s})`, class: 'tree-sway', style: `animation-delay:${i * 0.4}s`, 'pointer-events':'none' }, g);
+          el('rect', { x:-2, y:2, width:4, height:7, fill:'#451a03' }, tg);
+          el('polygon', { points:'0,-18 -11,4 11,4', fill:'#14532d' }, tg);
+          el('polygon', { points:'0,-22 -8,-4 8,-4', fill:'#166534' }, tg);
+          el('polygon', { points:'0,-26 -6,-11 6,-11', fill:'#22c55e', opacity:0.65 }, tg);
+        });
+      } else if (hex.terrain === 'brick') {
+        // Terracotta terraced cliffs & kiln arch
+        el('path', { d:`M${cx-36},${cy+18} Q${cx-10},${cy-36} ${cx+34},${cy+8} L${cx+24},${cy+34} L${cx-26},${cy+34} Z`, fill:'#7c2d12', opacity:0.45, 'pointer-events':'none' }, g);
+        el('path', { d:`M${cx-28},${cy-22} L${cx-6},${cy-34} L${cx+16},${cy-20} L${cx+10},${cy-6} L${cx-20},${cy-6} Z`, fill:'#c2410c', opacity:0.7, 'pointer-events':'none' }, g);
+        el('path', { d:`M${cx-28},${cy+16} L${cx-14},${cy+16} L${cx-14},${cy+26} L${cx-28},${cy+26} Z`, fill:'#9a3412', stroke:'#431407', 'stroke-width':1, 'pointer-events':'none' }, g);
+        el('path', { d:`M${cx+14},${cy+18} L${cx+28},${cy+18} L${cx+28},${cy+28} L${cx+14},${cy+28} Z`, fill:'#ea580c', stroke:'#431407', 'stroke-width':1, 'pointer-events':'none' }, g);
+      } else if (hex.terrain === 'sheep') {
+        // Rolling meadow + tiny sheep dots
+        el('path', { d:`M${cx-42},${cy+16} Q${cx-12},${cy-10} ${cx+18},${cy+14} Q${cx+32},${cy+24} ${cx+42},${cy+10} L${cx+28},${cy+40} L${cx-28},${cy+40} Z`, fill:'#65a30d', opacity:0.45, 'pointer-events':'none' }, g);
+        [[-22,-18],[22,-14],[-18,22],[20,24]].forEach(([dx,dy]) => {
+          el('ellipse', { cx:cx+dx, cy:cy+dy, rx:5.5, ry:3.8, fill:'#f8fafc', stroke:'#cbd5e1', 'stroke-width':0.7, 'pointer-events':'none' }, g);
+          el('circle', { cx:cx+dx+5, cy:cy+dy-1, r:2, fill:'#1e293b', 'pointer-events':'none' }, g);
+        });
+      } else if (hex.terrain === 'wheat') {
+        // Furrowed golden rows of swaying grain
+        [-28,-18,18,28].forEach((dx, i) => {
+          const wg = el('g', { class:'wheat-sway', style:`animation-delay:${i*0.3}s`, 'pointer-events':'none' }, g);
+          el('line', { x1:cx+dx, y1:cy-26, x2:cx+dx-4, y2:cy+26, stroke:'#fde047', 'stroke-width':2.4, 'stroke-linecap':'round', opacity:0.55 }, wg);
+          el('circle', { cx:cx+dx, cy:cy-26, r:2.5, fill:'#fef08a', opacity:0.8 }, wg);
+        });
+      } else if (hex.terrain === 'ore') {
+        // Snow-capped jagged slate peaks
+        const peaks = [
+          { d:`M${cx-36},${cy+20} L${cx-16},${cy-26} L${cx+6},${cy+20} Z`, cap:`M${cx-16},${cy-26} L${cx-23},${cy-10} L${cx-16},${cy-13} L${cx-9},${cy-9} Z` },
+          { d:`M${cx-6},${cy+22} L${cx+16},${cy-32} L${cx+38},${cy+22} Z`, cap:`M${cx+16},${cy-32} L${cx+9},${cy-14} L${cx+16},${cy-18} L${cx+24},${cy-13} Z` }
+        ];
+        peaks.forEach(pk => {
+          el('path', { d:pk.d, fill:'#334155', stroke:'#0f172a', 'stroke-width':1.2, 'pointer-events':'none' }, g);
+          el('path', { d:pk.cap, fill:'#f1f5f9', opacity:0.9, 'pointer-events':'none' }, g);
+        });
+      } else if (hex.terrain === 'desert') {
+        // Wind-rippled sand dunes + tiny cactus
+        el('path', { d:`M${cx-38},${cy+10} Q${cx-8},${cy-12} ${cx+36},${cy+12}`, fill:'none', stroke:'#fef3c7', 'stroke-width':2, opacity:0.35, 'pointer-events':'none' }, g);
+        el('path', { d:`M${cx-32},${cy+26} Q${cx+4},${cy+8} ${cx+32},${cy+24}`, fill:'none', stroke:'#fef3c7', 'stroke-width':2, opacity:0.3, 'pointer-events':'none' }, g);
+        // Little cactus
+        el('path', { d:`M${cx-24},${cy-4} L${cx-24},${cy-22} M${cx-24},${cy-14} L${cx-30},${cy-14} L${cx-30},${cy-20} M${cx-24},${cy-12} L${cx-18},${cy-12} L${cx-18},${cy-17}`, fill:'none', stroke:'#166534', 'stroke-width':3, 'stroke-linecap':'round', 'pointer-events':'none' }, g);
+      }
+    }
+
+    function renderBoard() {
+      const svg = document.getElementById('catan-svg');
+      const ns = 'http://www.w3.org/2000/svg';
+      svg.innerHTML = '';
+      const el = (tag, attrs = {}, parent = svg) => {
+        const node = document.createElementNS(ns, tag);
+        Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+        parent.appendChild(node);
+        return node;
+      };
+
+      // SVG Defs (Terrain Gradients & Shadows)
+      const defs = el('defs');
+      const grads = {
+        wood:   ['#228b4e', '#114226'],
+        brick:  ['#d9622b', '#7a250d'],
+        sheep:  ['#8cc63f', '#426b15'],
+        wheat:  ['#f5c542', '#9e6b0a'],
+        ore:    ['#7a8fa3', '#334155'],
+        desert: ['#e6c280', '#9c7138']
+      };
+      Object.entries(grads).forEach(([k, [c1, c2]]) => {
+        const lg = el('linearGradient', { id:`grad-${k}`, x1:'0%', y1:'0%', x2:'100%', y2:'100%' }, defs);
+        el('stop', { offset:'0%', 'stop-color':c1 }, lg);
+        el('stop', { offset:'100%', 'stop-color':c2 }, lg);
+      });
+
+      const oceanGrad = el('radialGradient', { id:'ocean-ring', cx:'45%', cy:'40%', r:'60%' }, defs);
+      el('stop', { offset:'0%', 'stop-color':'#0e6d8a' }, oceanGrad);
+      el('stop', { offset:'70%', 'stop-color':'#084057' }, oceanGrad);
+      el('stop', { offset:'100%', 'stop-color':'#042333' }, oceanGrad);
+
+      // Sunlit ocean frame & wave shimmer lines
+      el('circle', { cx:0, cy:0, r:368, fill:'url(#ocean-ring)', stroke:'rgba(212,168,83,0.45)', 'stroke-width':3.5 });
+      el('circle', { cx:0, cy:0, r:358, fill:'none', stroke:'rgba(125,211,252,0.18)', 'stroke-width':1.5, 'stroke-dasharray':'8 10' });
+
+      // Animated subtle wave dashes around the archipelago
+      const gWaves = el('g');
+      [[-280,-220],[230,-250],[-300,120],[250,210],[-120,-300],[120,300]].forEach(([wx, wy], i) => {
+        el('path', {
+          d:`M${wx-22},${wy} Q${wx-11},${wy-5} ${wx},${wy} T${wx+22},${wy}`,
+          fill:'none', stroke:'#7dd3fc', 'stroke-width':2, 'stroke-linecap':'round',
+          class:'wave-line', style:`animation-delay:${i * 1.1}s`
+        }, gWaves);
+      });
+
+      // Vintage Compass Rose tucked into bottom-left of the water
+      const compass = el('g', { transform:'translate(-305, 270) scale(0.72)', opacity:0.52, 'pointer-events':'none' });
+      el('circle', { cx:0, cy:0, r:44, fill:'rgba(3,21,33,0.35)', stroke:'#d4a853', 'stroke-width':1.5 }, compass);
+      el('path', { d:'M0,-38 L7,-7 L38,0 L7,7 L0,38 L-7,7 L-38,0 L-7,-7 Z', fill:'#d4a853', opacity:0.75 }, compass);
+      const nLbl = el('text', { x:0, y:-47, 'text-anchor':'middle', fill:'#f0d590', 'font-size':13, 'font-family':'Cinzel, serif', 'font-weight':'bold' }, compass);
+      nLbl.textContent = 'N';
+
+      const gPorts = el('g'), gHexes = el('g'), gEdges = el('g'), gVerts = el('g'), gPopups = el('g');
+
+      // Wooden Harbor Piers & Bobbing Port Buoys
+      G.ports.forEach((port, idx) => {
+        const p1 = G.vertices[port.v1], p2 = G.vertices[port.v2];
+        el('line', { x1:p1.x, y1:p1.y, x2:port.x, y2:port.y, stroke:'#5c3a21', 'stroke-width':4.5, 'stroke-linecap':'round' }, gPorts);
+        el('line', { x1:p2.x, y1:p2.y, x2:port.x, y2:port.y, stroke:'#5c3a21', 'stroke-width':4.5, 'stroke-linecap':'round' }, gPorts);
+        el('line', { x1:p1.x, y1:p1.y, x2:port.x, y2:port.y, stroke:'#a16a3f', 'stroke-width':2, 'stroke-dasharray':'3,3' }, gPorts);
+        el('line', { x1:p2.x, y1:p2.y, x2:port.x, y2:port.y, stroke:'#a16a3f', 'stroke-width':2, 'stroke-dasharray':'3,3' }, gPorts);
+
+        const pg = el('g', { class:'port-bob', style:`animation-delay:${idx * 0.45}s` }, gPorts);
+        el('circle', { cx:port.x, cy:port.y, r:20, fill:'#1c1411', stroke: port.type==='3:1'?'#d4a853':RES_META[port.type].color, 'stroke-width':2.5 }, pg);
+        const t1 = el('text', { x:port.x, y:port.y - 3, 'text-anchor':'middle', fill:'#fef3c7', 'font-size':9, 'font-weight':'bold' }, pg);
+        t1.textContent = port.type === '3:1' ? '3:1' : '2:1';
+        const t2 = el('text', { x:port.x, y:port.y + 9, 'text-anchor':'middle', fill:'#cbd5e1', 'font-size':9, 'font-weight':'bold' }, pg);
+        t2.textContent = port.type === '3:1' ? '⚓' : RES_META[port.type].icon;
+      });
+
+      const canRob = isMyTurn() && G.phase === 'robber_move';
+      G.hexes.forEach(hex => {
+        const pts = hex.vIds.map(vid => `${G.vertices[vid].x},${G.vertices[vid].y}`).join(' ');
+        const g = el('g', { class: canRob && hex.id !== G.robberHexId ? 'valid-hex' : '' }, gHexes);
+
+        // Raised 3D sandy bevel under each hex
+        el('polygon', { points: pts, fill:'#d6b782', stroke:'#855834', 'stroke-width':6, 'stroke-linejoin':'round' }, g);
+        // Textured gradient face
+        el('polygon', { points: pts, fill:`url(#grad-${hex.terrain})`, stroke:'#1e1510', 'stroke-width':2.2, 'stroke-linejoin':'round' }, g);
+
+        // Illustrated SVG terrain art
+        renderTerrainArt(el, g, hex);
+
+        // Golden pulse ring when this hex just produced resources
+        if (lastProducedRoll && hex.number === lastProducedRoll && hex.id !== G.robberHexId) {
+          el('polygon', { points: pts, fill:'none', stroke:'#facc15', 'stroke-width':8, 'stroke-linejoin':'round', class:'hex-produce-pulse' }, g);
+        }
+
+        // Parchment Number Token
+        if (hex.number !== null) {
+          const isHot = hex.number === 6 || hex.number === 8;
+          el('circle', { cx:hex.x, cy:hex.y + 4, r:20, fill:'#f6ead4', stroke: isHot ? '#b91c1c' : '#8a6d43', 'stroke-width': isHot ? 2.6 : 1.8, 'pointer-events':'none' }, g);
+          el('circle', { cx:hex.x, cy:hex.y + 4, r:17, fill:'none', stroke:'rgba(138,109,67,0.3)', 'stroke-width':1, 'pointer-events':'none' }, g);
+          const numText = el('text', { x:hex.x, y:hex.y + 8, 'text-anchor':'middle', fill: isHot ? '#b91c1c' : '#261a0e', 'font-size':16, 'font-family':'Cinzel, Georgia, serif', 'font-weight':'800', 'pointer-events':'none' }, g);
+          numText.textContent = hex.number;
+          const pips = NUMBER_PIPS[hex.number];
+          const pipStart = hex.x - ((pips - 1) * 4.5) / 2;
+          for (let i = 0; i < pips; i++) {
+            el('circle', { cx: pipStart + i * 4.5, cy: hex.y + 15.5, r: 1.5, fill: isHot ? '#b91c1c' : '#574129', 'pointer-events':'none' }, g);
+          }
+        }
+
+        // Robber Pawn with hover bobbing
+        if (hex.id === G.robberHexId) {
+          const rg = el('g', { transform: `translate(${hex.x + 22}, ${hex.y + 5})`, 'pointer-events':'none' }, g);
+          el('ellipse', { cx:0, cy:13, rx:10, ry:4.5, fill:'#020617', opacity:0.65 }, rg);
+          const pawn = el('g', { class:'robber-bob' }, rg);
+          el('path', { d:'M-7.5,11 L-5,-5 L5,-5 L7.5,11 Z', fill:'#0f172a', stroke:'#f0d590', 'stroke-width':1.5 }, pawn);
+          el('circle', { cx:0, cy:-10, r:6.5, fill:'#0f172a', stroke:'#f0d590', 'stroke-width':1.5 }, pawn);
+        }
+
+        g.addEventListener('click', () => handleHexClick(hex.id));
+      });
+
+      const validRoads = !isMyTurn() ? [] :
+        (G.phase === 'setup' && G.setupStep === 'road') ? getValidRoadEdges(mySeat, true) :
+        (G.phase === 'main' && actionMode === 'road') ? getValidRoadEdges(mySeat, false) : [];
+
+      G.edges.forEach(e => {
+        const p1 = G.vertices[e.v1], p2 = G.vertices[e.v2];
+        if (e.owner !== null) {
+          const popCls = lastBuiltKey === `e-${e.id}` ? 'build-pop' : '';
+          el('line', { x1:p1.x, y1:p1.y, x2:p2.x, y2:p2.y, stroke:'#0a0605', 'stroke-width':10.5, 'stroke-linecap':'round', class:popCls }, gEdges);
+          el('line', { x1:p1.x, y1:p1.y, x2:p2.x, y2:p2.y, stroke:G.players[e.owner].color, 'stroke-width':6, 'stroke-linecap':'round', class:popCls }, gEdges);
+        } else if (validRoads.includes(e.id)) {
+          const line = el('line', { x1:p1.x, y1:p1.y, x2:p2.x, y2:p2.y, stroke:'#facc15', 'stroke-width':8, 'stroke-linecap':'round', class:'valid-edge' }, gEdges);
+          line.addEventListener('click', () => handleEdgeClick(e.id));
+        }
+      });
+
+      const validSettle = !isMyTurn() ? [] :
+        (G.phase === 'setup' && G.setupStep === 'settlement') ? getValidSettlementVertices(mySeat, true) :
+        (G.phase === 'main' && actionMode === 'settlement') ? getValidSettlementVertices(mySeat, false) : [];
+      const validCity = (!isMyTurn() || G.phase !== 'main' || actionMode !== 'city') ? [] : getValidCityVertices(mySeat);
+
+      G.vertices.forEach(v => {
+        if (v.owner !== null) {
+          const col = G.players[v.owner].color;
+          const isCityTarget = validCity.includes(v.id);
+          const popCls = lastBuiltKey === `v-${v.id}` ? 'build-pop' : '';
+          const vg = el('g', { transform:`translate(${v.x},${v.y})`, class: `${isCityTarget ? 'valid-spot' : ''} ${popCls}` }, gVerts);
+          if (v.building === 'settlement') {
+            el('path', { d:'M-9.5,7.5 L-9.5,-3 L0,-11.5 L9.5,-3 L9.5,7.5 Z', fill:col, stroke:'#0a0605', 'stroke-width':2.2, 'stroke-linejoin':'round' }, vg);
+          } else {
+            el('path', { d:'M-12.5,8.5 L-12.5,-4 L-6,-4 L-6,-11.5 L0,-15.5 L6,-11.5 L6,-2 L12.5,-2 L12.5,8.5 Z', fill:col, stroke:'#0a0605', 'stroke-width':2.2, 'stroke-linejoin':'round' }, vg);
+          }
+          if (isCityTarget) {
+            el('circle', { cx:0, cy:0, r:16, fill:'rgba(250,204,21,0.25)', stroke:'#facc15', 'stroke-width':2.5 }, vg);
+            vg.addEventListener('click', () => handleVertexClick(v.id));
+          }
+        } else if (validSettle.includes(v.id)) {
+          const dot = el('circle', { cx:v.x, cy:v.y, r:9.5, fill:'rgba(250,204,21,0.9)', stroke:'#0a0605', 'stroke-width':2, class:'valid-spot' }, gVerts);
+          dot.addEventListener('click', () => handleVertexClick(v.id));
+        }
+      });
+
+      // Floating +1 / +2 Resource Popups on Roll
+      if (lastProducedRoll && lastProducedRoll !== 7) {
+        G.hexes.forEach(hex => {
+          if (hex.number !== lastProducedRoll || hex.id === G.robberHexId) return;
+          hex.vIds.forEach(vid => {
+            const v = G.vertices[vid];
+            if (v.owner === null) return;
+            const amt = v.building === 'city' ? 2 : 1;
+            const pg = el('g', { transform:`translate(${v.x},${v.y - 16})`, class:'res-popup' }, gPopups);
+            el('rect', { x:-18, y:-11, width:36, height:20, rx:10, fill:'#120c0a', stroke:'#facc15', 'stroke-width':1.5, opacity:0.95 }, pg);
+            const txt = el('text', { x:0, y:3, 'text-anchor':'middle', fill:'#fef08a', 'font-size':10, 'font-weight':'800' }, pg);
+            txt.textContent = `+${amt} ${RES_META[hex.terrain].icon}`;
+          });
+        });
+      }
+    }
+
+    /* =========================================================================
+       HUD RENDERING
+    ========================================================================= */
+    function renderHUD() {
+      const activeP = G.players[G.currentPlayer];
+      const me = mySeat >= 0 ? G.players[mySeat] : activeP;
+      const myTurn = isMyTurn();
+
+      const banner = document.getElementById('phase-banner');
+      const hint = document.getElementById('action-hint');
+      const hintText = document.getElementById('action-hint-text');
+      const cancelBtn = document.getElementById('cancel-action-btn');
+
+      if (G.phase === 'setup') {
+        banner.textContent = `Setup ${G.setupRound} · ${activeP.name}: ${G.setupStep}`;
+        hint.classList.toggle('hidden', !myTurn);
+        hintText.textContent = G.setupStep === 'settlement' ? 'Your turn: Click a glowing intersection to place a Settlement.' : 'Click a glowing edge adjacent to your Settlement to place a Road.';
+        cancelBtn.classList.add('hidden');
+      } else if (G.phase === 'discard_wait') {
+        banner.textContent = `Waiting for discards (${G.pendingDiscards.length} left)`;
+        hint.classList.remove('hidden');
+        hintText.textContent = G.pendingDiscards.includes(mySeat) ? 'Discard half your cards in the popup!' : 'Waiting for other captains to discard...';
+        cancelBtn.classList.add('hidden');
+      } else if (G.phase === 'robber_move') {
+        banner.textContent = `${activeP.name}: Move the Robber!`;
+        hint.classList.toggle('hidden', !myTurn);
+        hintText.textContent = 'Click any other hex to place the Robber and steal a card.';
+        cancelBtn.classList.add('hidden');
+      } else if (myTurn && actionMode) {
+        banner.textContent = `Turn ${G.turn} · Placing ${actionMode}`;
+        hint.classList.remove('hidden');
+        hintText.textContent = G.freeRoadsLeft > 0 ? `Place ${G.freeRoadsLeft} free road(s).` : `Click a highlighted spot to build your ${actionMode}.`;
+        cancelBtn.classList.toggle('hidden', G.freeRoadsLeft > 0);
+      } else if (G.phase === 'gameover') {
+        banner.textContent = 'Voyage Complete';
+        hint.classList.add('hidden');
+      } else {
+        banner.textContent = `Turn ${G.turn} · ${myTurn ? (G.hasRolled ? 'Your Turn' : 'Roll Dice') : `${activeP.name}'s Turn`}`;
+        hint.classList.add('hidden');
+      }
+
+      document.getElementById('die-1').textContent = G.lastDice[0] ?? '-';
+      document.getElementById('die-2').textContent = G.lastDice[1] ?? '-';
+      document.getElementById('dice-sum').textContent = G.lastDice[0] ? `=${G.lastDice[0] + G.lastDice[1]}` : '';
+
+      document.getElementById('active-player-dot').style.background = me.color;
+      document.getElementById('active-player-name').textContent = `${me.name} (You)`;
+      document.getElementById('turn-indicator').textContent = myTurn ? '● IT IS YOUR TURN' : `Waiting for ${activeP.name}...`;
+      document.getElementById('turn-indicator').className = myTurn ? 'text-[11px] font-bold text-emerald-400' : 'text-[11px] font-medium text-slate-400';
+      document.getElementById('active-player-vp').textContent = calcVP(G, me.id, true);
+      document.getElementById('active-player-dev-count').textContent = `${me.devCards.length} Dev`;
+      document.getElementById('deck-left').textContent = G.devDeck.length;
+
+      document.getElementById('active-resources').innerHTML = RESOURCES.map(r => `
+        <div class="rounded-xl nautical-card py-2 px-1 flex flex-col items-center">
+          <span class="text-base leading-none">${RES_META[r].icon}</span>
+          <span class="text-sm font-extrabold text-amber-50 mt-1">${me.resources[r]}</span>
+          <span class="text-[9px] text-brass-300/75 uppercase tracking-wide">${RES_META[r].name}</span>
+        </div>
+      `).join('');
+
+      const canAct = myTurn && G.phase === 'main';
+      document.getElementById('btn-roll').disabled = !(canAct && !G.hasRolled);
+      document.getElementById('btn-build-road').disabled = !(canAct && G.hasRolled && (G.freeRoadsLeft > 0 || hasCost(me, COSTS.road)));
+      document.getElementById('btn-build-settlement').disabled = !(canAct && G.hasRolled && hasCost(me, COSTS.settlement) && getValidSettlementVertices(me.id, false).length > 0);
+      document.getElementById('btn-build-city').disabled = !(canAct && G.hasRolled && hasCost(me, COSTS.city) && getValidCityVertices(me.id).length > 0);
+      document.getElementById('btn-buy-dev').disabled = !(canAct && G.hasRolled && G.devDeck.length > 0 && hasCost(me, COSTS.dev));
+      document.getElementById('btn-trade').disabled = !(canAct && G.hasRolled);
+      document.getElementById('btn-dev-hand').disabled = !(me.devCards.length > 0);
+      document.getElementById('btn-end-turn').disabled = !(canAct && G.hasRolled && G.freeRoadsLeft === 0);
+
+      document.getElementById('scoreboard-list').innerHTML = G.players.map(pl => {
+        const active = pl.id === G.currentPlayer;
+        return `
+          <div class="p-2.5 rounded-xl border transition ${active ? 'bg-brass-500/15 border-brass-400/60 shadow' : 'nautical-card'}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-3 h-3 rounded-full shrink-0 ring-1 ring-white/30" style="background:${pl.color}"></span>
+                <span class="text-sm font-semibold text-amber-50 truncate">${pl.name}${pl.id===mySeat?' (You)':''}</span>
+              </div>
+              <span class="text-sm font-extrabold text-brass-300">${calcVP(G, pl.id, false)} VP</span>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-300/80 mt-1.5">
+              <span>🃏 ${totalCards(pl.resources)} res</span>
+              <span>🛣️ ${pl.longestRoad} ${G.longestRoadOwner===pl.id?'<span class="text-brass-300 font-bold">★</span>':''}</span>
+              <span>⚔️ ${pl.knightsPlayed} ${G.largestArmyOwner===pl.id?'<span class="text-brass-300 font-bold">★</span>':''}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderLog() {
+      document.getElementById('game-log').innerHTML = G.log.map(entry => `<div class="leading-snug ${entry.cls}">${entry.text}</div>`).join('');
+    }
+
+    function renderAll() { renderBoard(); renderHUD(); renderLog(); }
+
+    /* =========================================================================
+       BUTTON & ZOOM LISTENERS
+    ========================================================================= */
+    document.getElementById('btn-roll').addEventListener('click', rollDice);
+    document.getElementById('btn-build-road').addEventListener('click', () => { actionMode = actionMode === 'road' ? null : 'road'; renderAll(); });
+    document.getElementById('btn-build-settlement').addEventListener('click', () => { actionMode = actionMode === 'settlement' ? null : 'settlement'; renderAll(); });
+    document.getElementById('btn-build-city').addEventListener('click', () => { actionMode = actionMode === 'city' ? null : 'city'; renderAll(); });
+    document.getElementById('btn-buy-dev').addEventListener('click', buyDevCard);
+    document.getElementById('btn-trade').addEventListener('click', showTradeModal);
+    document.getElementById('btn-dev-hand').addEventListener('click', showDevHandModal);
+    document.getElementById('btn-end-turn').addEventListener('click', endTurn);
+    document.getElementById('cancel-action-btn').addEventListener('click', () => { actionMode = null; renderAll(); });
+
+    const applyZoom = () => {
+      document.getElementById('svg-wrapper').style.transform = `scale(${zoomLevel})`;
+      document.getElementById('zoom-reset-btn').textContent = `${Math.round(zoomLevel * 100)}%`;
+    };
+    document.getElementById('zoom-in-btn').addEventListener('click', () => { zoomLevel = Math.min(1.8, zoomLevel + 0.15); applyZoom(); });
+    document.getElementById('zoom-out-btn').addEventListener('click', () => { zoomLevel = Math.max(0.7, zoomLevel - 0.15); applyZoom(); });
+    document.getElementById('zoom-reset-btn').addEventListener('click', () => { zoomLevel = 1; applyZoom(); });
+
+    initFirebase();
+  </script>
+</body>
+</html>
